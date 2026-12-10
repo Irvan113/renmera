@@ -1,0 +1,382 @@
+<template>
+  <AdminLayout>
+    <div class="flex flex-col gap-8 w-full max-w-6xl mx-auto pb-12">
+      
+      <!-- Top Title -->
+      <div>
+        <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Diskon Promosi & Paket Kombo</h1>
+        <p class="text-xs text-secondary mt-0.5">
+          Diskon promosi akan tampil di detail barang. Paket kombo akan otomatis muncul di katalog jika ada alat yang dipaketkan.
+        </p>
+      </div>
+
+      <!-- SEKSI 1: DISKON PROMOSI (Tampil di Detail Barang) -->
+      <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[22px]">loyalty</span>
+          </div>
+          <div>
+            <h2 class="font-bold text-base text-on-surface">1. Diskon Promosi (Detail Barang)</h2>
+            <p class="text-xs text-secondary">Diskon ini otomatis tertampil pada kartu penawaran di halaman detail barang katalog.</p>
+          </div>
+        </div>
+
+        <!-- Form Tambah Diskon -->
+        <form @submit.prevent="submitDiscount" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="flex flex-col gap-1 md:col-span-2">
+            <label class="text-[11px] font-semibold text-secondary">Judul Promosi *</label>
+            <input 
+              v-model="discountForm.title" 
+              type="text" 
+              required 
+              placeholder="Contoh: Diskon Weekend Creator 20%" 
+              class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] font-semibold text-secondary">Persentase Diskon (%) *</label>
+            <input 
+              v-model="discountForm.discount_percentage" 
+              type="number" 
+              min="0.01" 
+              max="100" 
+              step="0.01"
+              required 
+              placeholder="20" 
+              class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none font-bold"
+            />
+            <span v-if="discountForm.errors.discount_percentage" class="text-[10px] text-error">{{ discountForm.errors.discount_percentage }}</span>
+          </div>
+
+          <div class="flex flex-col gap-1 md:col-span-2">
+            <label class="text-[11px] font-semibold text-secondary">Keterangan Syarat Diskon</label>
+            <input 
+              v-model="discountForm.description" 
+              type="text" 
+              placeholder="Berlaku untuk rental kamera Sony dan lensa G-Master hari Sabtu-Minggu" 
+              class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] font-semibold text-secondary">Berlaku Mulai</label>
+            <input 
+              v-model="discountForm.valid_from" 
+              type="date" 
+              class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+            />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label class="text-[11px] font-semibold text-secondary">Berlaku Hingga</label>
+            <input 
+              v-model="discountForm.valid_until" 
+              type="date" 
+              class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+            />
+            <span v-if="discountForm.errors.valid_until" class="text-[10px] text-error">{{ discountForm.errors.valid_until }}</span>
+          </div>
+
+          <div class="flex flex-col gap-1 md:col-span-3">
+            <label class="text-[11px] font-semibold text-secondary">
+              Peralatan yang Mendapat Diskon
+              <span class="font-normal">(kosongkan bila berlaku untuk semua alat)</span>
+            </label>
+            <div class="max-h-32 overflow-y-auto p-2 rounded-lg bg-surface-clean border border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <label 
+                v-for="p in products" 
+                :key="p.id"
+                class="flex items-center gap-2 text-[11px] text-on-surface cursor-pointer"
+              >
+                <input 
+                  type="checkbox" 
+                  :value="p.id" 
+                  v-model="discountForm.applicable_product_ids"
+                  class="rounded border-border-subtle text-primary focus:ring-0"
+                />
+                <span class="line-clamp-1">{{ p.name }}</span>
+              </label>
+            </div>
+            <span class="text-[10px] text-secondary">Satu peralatan hanya dapat memiliki satu diskon yang sedang berlaku.</span>
+          </div>
+
+          <div class="md:col-span-3 flex justify-end pt-1">
+            <button 
+              type="submit"
+              class="px-5 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all shadow-xs"
+            >
+              + Simpan Diskon
+            </button>
+          </div>
+        </form>
+
+        <!-- Daftar Diskon Aktif -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div 
+            v-for="d in promotions" 
+            :key="d.id"
+            class="p-4 rounded-xl bg-surface-clean border border-border-subtle/60 flex items-center justify-between gap-4 shadow-xs"
+          >
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-primary-container text-on-primary font-bold text-sm flex items-center justify-center shrink-0">
+                {{ d.discount_percentage }}%
+              </div>
+              <div class="flex flex-col">
+                <span class="font-bold text-xs text-on-surface">{{ d.title }}</span>
+                <span class="text-[11px] text-secondary line-clamp-1">{{ d.description }}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button 
+                type="button" 
+                @click="toggleDiscount(d)"
+                class="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                :class="d.is_active ? 'bg-whatsapp-cta/15 text-whatsapp-cta' : 'bg-surface-muted text-secondary'"
+              >
+                {{ d.is_active ? 'Aktif' : 'Nonaktif' }}
+              </button>
+              <button 
+                type="button" 
+                @click="deleteDiscount(d)"
+                class="p-1 rounded text-secondary hover:text-error"
+              >
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEKSI 2: PAKET KOMBO (GABUNGAN BEBERAPA ALAT) -->
+      <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-5">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+            <span class="material-symbols-outlined text-[22px]">local_mall</span>
+          </div>
+          <div>
+            <h2 class="font-bold text-base text-on-surface">2. Paket Kombo Produksi (Bundling Multi-Alat)</h2>
+            <p class="text-xs text-secondary">
+              Gabungkan beberapa alat menjadi satu paket sewa. Paket ini hanya muncul di katalog jika ada paket aktif.
+            </p>
+          </div>
+        </div>
+
+        <!-- Form Buat Paket Kombo -->
+        <form @submit.prevent="submitCombo" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 flex flex-col gap-4">
+          <span class="text-xs font-bold text-on-surface uppercase tracking-wider">Buat Paket Kombo Baru</span>
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="flex flex-col gap-1 md:col-span-2">
+              <label class="text-[11px] font-semibold text-secondary">Nama Paket Kombo *</label>
+              <input 
+                v-model="comboForm.name" 
+                type="text" 
+                required 
+                placeholder="Contoh: Paket Indie Film Pro (FX3 + 24-70 GM II + RS3 Pro)" 
+                class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-semibold text-secondary">Badge Promo</label>
+              <input 
+                v-model="comboForm.badge" 
+                type="text" 
+                placeholder="Hemat Rp 280.000" 
+                class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1 md:col-span-2">
+              <label class="text-[11px] font-semibold text-secondary">Deskripsi & Kelengkapan Paket</label>
+              <textarea 
+                v-model="comboForm.description" 
+                rows="2"
+                placeholder="Sudah termasuk top handle XLR, cage Tilta, baterai cadangan..." 
+                class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none leading-relaxed"
+              ></textarea>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-[11px] font-semibold text-secondary">Harga Paket Sewa (24 Jam) *</label>
+              <div class="relative flex items-center">
+                <span class="absolute left-3 text-secondary text-xs font-bold">Rp</span>
+                <input 
+                  v-model="comboForm.price" 
+                  type="number" 
+                  required 
+                  placeholder="900000" 
+                  class="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none font-bold"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1 md:col-span-3">
+              <label class="text-[11px] font-semibold text-secondary">URL Gambar Banner Paket</label>
+              <input 
+                v-model="comboForm.image_url" 
+                type="url" 
+                placeholder="https://..." 
+                class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+              />
+            </div>
+
+            <!-- Pilih Alat yang Digabungkan -->
+            <div class="flex flex-col gap-1.5 md:col-span-3">
+              <label class="text-[11px] font-semibold text-secondary">Pilih Alat yang Dimasukkan ke Paket Kombo ini *</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 bg-surface-clean rounded-lg border border-border-subtle">
+                <label 
+                  v-for="p in products" 
+                  :key="p.id"
+                  class="flex items-center gap-2 p-1.5 rounded hover:bg-surface-muted text-xs cursor-pointer"
+                >
+                  <input 
+                    type="checkbox" 
+                    :value="p.id" 
+                    v-model="comboForm.product_ids"
+                    class="rounded border-border-subtle text-primary focus:ring-0" 
+                  />
+                  <span class="truncate font-medium text-on-surface">{{ p.name }}</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button 
+              type="submit"
+              class="px-6 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all shadow-xs"
+            >
+              + Simpan Paket Kombo
+            </button>
+          </div>
+        </form>
+
+        <!-- Daftar Paket Kombo yang Ada -->
+        <div v-if="combos.length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div 
+            v-for="c in combos" 
+            :key="c.id"
+            class="p-4 rounded-xl bg-surface-clean border border-border-subtle/60 flex flex-col justify-between gap-3 shadow-xs"
+          >
+            <div class="flex items-start gap-3">
+              <img 
+                v-if="c.image_path" 
+                :src="c.image_path" 
+                class="w-16 h-16 rounded-lg object-cover bg-surface-muted shrink-0" 
+              />
+              <div class="flex flex-col">
+                <span class="text-[10px] text-primary font-bold">{{ c.badge || 'Kombo' }}</span>
+                <h4 class="font-bold text-xs text-on-surface line-clamp-1">{{ c.name }}</h4>
+                <p class="text-[11px] text-secondary line-clamp-2 mt-0.5">{{ c.description }}</p>
+                <span class="font-bold text-xs text-on-surface mt-1">
+                  {{ formatCurrency(c.price) }} / 24 Jam
+                </span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-border-subtle/50">
+              <span class="text-[11px] text-secondary">
+                {{ c.product_ids?.length || 0 }} Alat Digabungkan
+              </span>
+              <div class="flex items-center gap-2">
+                <button 
+                  type="button" 
+                  @click="toggleCombo(c)"
+                  class="px-2.5 py-1 rounded-lg text-xs font-semibold"
+                  :class="c.is_active ? 'bg-whatsapp-cta/15 text-whatsapp-cta' : 'bg-surface-muted text-secondary'"
+                >
+                  {{ c.is_active ? 'Aktif' : 'Nonaktif' }}
+                </button>
+                <button 
+                  type="button" 
+                  @click="deleteCombo(c)"
+                  class="p-1 rounded text-secondary hover:text-error"
+                >
+                  <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p v-else class="text-xs text-secondary py-3 text-center">
+          Belum ada paket kombo. Karena belum ada paket kombo, seksi paket kombo otomatis disembunyikan di katalog publik.
+        </p>
+      </section>
+    </div>
+  </AdminLayout>
+</template>
+
+<script setup>
+import { useForm, router } from '@inertiajs/vue3';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useCart } from '@/Composables/useCart';
+
+const props = defineProps({
+  promotions: Array,
+  combos: Array,
+  products: Array,
+});
+
+const { formatCurrency } = useCart();
+
+// Discount Form
+const discountForm = useForm({
+  title: '',
+  description: '',
+  discount_percentage: 20,
+  valid_from: '',
+  valid_until: '',
+  applicable_product_ids: [],
+});
+
+const submitDiscount = () => {
+  discountForm.post('/admin/diskon-promosi/discount', {
+    onSuccess: () => discountForm.reset(),
+  });
+};
+
+const toggleDiscount = (d) => {
+  router.post(`/admin/diskon-promosi/discount/${d.id}/toggle`);
+};
+
+const deleteDiscount = (d) => {
+  if (confirm(`Hapus diskon '${d.title}'?`)) {
+    router.delete(`/admin/diskon-promosi/discount/${d.id}`);
+  }
+};
+
+// Combo Form
+const comboForm = useForm({
+  name: '',
+  badge: 'Hemat Rp 250.000',
+  description: '',
+  price: '',
+  image_url: '',
+  product_ids: [],
+});
+
+const submitCombo = () => {
+  if (comboForm.product_ids.length === 0) {
+    alert('Pilih minimal 1 alat untuk dipaketkan.');
+    return;
+  }
+  comboForm.post('/admin/diskon-promosi/combo', {
+    onSuccess: () => comboForm.reset(),
+  });
+};
+
+const toggleCombo = (c) => {
+  router.post(`/admin/diskon-promosi/combo/${c.id}/toggle`);
+};
+
+const deleteCombo = (c) => {
+  if (confirm(`Hapus paket kombo '${c.name}'?`)) {
+    router.delete(`/admin/diskon-promosi/combo/${c.id}`);
+  }
+};
+</script>

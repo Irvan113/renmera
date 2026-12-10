@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\BorrowerRequest;
+use App\Models\Borrower;
+use App\Support\MediaFile;
+use App\Support\ValidationRules;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class BorrowerController extends Controller
+{
+    /**
+     * Folder privat untuk foto identitas peminjam.
+     * SRS 6.1-a-7: selfie & KTP hanya dapat dibuka oleh Admin/Superadmin yang login.
+     */
+    private const SELFIE_DIR = 'borrowers/selfies';
+
+    private const KTP_DIR = 'borrowers/ktp';
+
+    public function index(Request $request): Response
+    {
+        $request->validate(['search' => ValidationRules::SEARCH]);
+
+        $search = $request->query('search');
+
+        $query = Borrower::query();
+
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('whatsapp_number', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%");
+            });
+        }
+
+        // Secara otomatis urutkan dari A ke Z berdasarkan nama peminjam
+        $query->orderBy('name', 'asc');
+
+        // Paginasi maksimal 10 data per halaman
+        $borrowers = $query->paginate(10)->withQueryString();
+
+        return Inertia::render('Admin/Borrowers/Index', [
+            'borrowers' => $borrowers,
+            'filters' => [
+                'search' => $search,
+            ],
+            'total_borrowers' => Borrower::count(),
+        ]);
+    }
+
+    public function store(BorrowerRequest $request): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $selfiePath = $validated['selfie_url'] ?? '';
+        if ($request->hasFile('selfie')) {
+            // Disimpan di disk privat (storage/app/private), bukan folder publik.
+            $selfiePath = $request->file('selfie')->store(self::SELFIE_DIR, 'local');
+        }
+
+        $ktpPath = $validated['ktp_url'] ?? '';
+        if ($request->hasFile('ktp')) {
+            $ktpPath = $request->file('ktp')->store(self::KTP_DIR, 'local');
+        }
+
+        if (empty($selfiePath)) {
+            return back()->with('error', 'Foto selfie peminjam wajib diisi.');
+        }
+
+        if (empty($ktpPath)) {
+            return back()->with('error', 'Foto KTP asli peminjam wajib diisi.');
+        }
+
+        Borrower::create([
+            'name' => $validated['name'],
+            'whatsapp_number' => $validated['whatsapp_number'],
+            'email' => $validated['email'],
+            'address' => $validated['address'],
+            'selfie_path' => $selfiePath,
+            'ktp_path' => $ktpPath,
+            'is_verified' => true,
+        ]);
+
+        return back()->with('success', "Data peminjam '{$validated['name']}' berhasil disimpan.");
+    }
+
+    public function update(BorrowerRequest $request, Borrower $borrower): RedirectResponse
+    {
+        $validated = $request->validated();
+
+        $updateData = [
+            'name' => $validated['name'],
+            'whatsapp_number' => $validated['whatsapp_number'],
+            'email' => $validated['email'],
+            'address' => $validated['address'],
+        ];
+
+        // Simpan nilai lama untuk pembersihan berkas setelah update berhasil.
+        $oldSelfie = $borrower->getRawOriginal('selfie_path');
+        $oldKtp = $borrower->getRawOriginal('ktp_path');
+
+        if ($request->hasFile('selfie')) {
+            $updateData['selfie_path'] = $request->file('selfie')->store(self::SELFIE_DIR, 'local');
+        } elseif (!empty($validated['selfie_url'])) {
+            $updateData['selfie_path'] = $validated['selfie_url'];
+        }
+
+        if ($request->hasFile('ktp')) {
+            $updateData['ktp_path'] = $request->file('ktp')->store(self::KTP_DIR, 'local');
+        } elseif (!empty($validated['ktp_url'])) {
+            $updateData['ktp_path'] = $validated['ktp_url'];
+        }
+
+        $borrower->update($updateData);
+
+        // Hapus berkas fisik lama bila benar-benar diganti.
+        if (array_key_exists('selfie_path', $updateData) && $oldSelfie !== $updateData['selfie_path']) {
+            MediaFile::delete($oldSelfie);
+        }
+
+        if (array_key_exists('ktp_path', $updateData) && $oldKtp !== $updateData['ktp_path']) {
+            MediaFile::delete($oldKtp);
+        }
+
+        return back()->with('success', "Data peminjam '{$borrower->name}' berhasil diperbarui.");
+    }
+
+    public function destroy(Borrower $borrower): RedirectResponse
+    {
+        $name = $borrower->name;
+
+        // SRS 6.2-g-5: peminjam dengan booking aktif tidak boleh dihapus.
+        $activeRentals = $borrower->rentals()
+            ->whereIn('status', ['pending', 'active'])
+            ->count();
+
+        if ($activeRentals > 0) {
+            return back()->with('error', "Data peminjam '{$name}' tidak dapat dihapus karena masih memiliki {$activeRentals} peminjaman aktif atau menunggu ACC.");
+        }
+
+        // Riwayat & invoice harus tetap utuh (SRS 4.5.1: riwayat tidak dapat dihapus).
+        if ($borrower->rentals()->exists() || $borrower->invoices()->exists()) {
+            return back()->with('error', "Data peminjam '{$name}' tidak dapat dihapus karena sudah memiliki riwayat peminjaman atau invoice.");
+        }
+
+        $selfiePath = $borrower->getRawOriginal('selfie_path');
+        $ktpPath = $borrower->getRawOriginal('ktp_path');
+
+        $borrower->delete();
+
+        MediaFile::delete($selfiePath);
+        MediaFile::delete($ktpPath);
+
+        return back()->with('success', "Data peminjam '{$name}' berhasil dihapus.");
+    }
+
+    /**
+     * Sajikan foto identitas dari folder privat hanya untuk pengguna yang login.
+     */
+    public function photo(Borrower $borrower, string $type): StreamedResponse
+    {
+        abort_unless(in_array($type, ['selfie', 'ktp'], true), 404);
+
+        $column = $type === 'selfie' ? 'selfie_path' : 'ktp_path';
+        $resolved = MediaFile::resolve($borrower->getRawOriginal($column));
+
+        abort_if($resolved === null, 404);
+
+        [$disk, $path] = $resolved;
+
+        abort_unless(Storage::disk($disk)->exists($path), 404);
+
+        return Storage::disk($disk)->response($path, null, [
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+}

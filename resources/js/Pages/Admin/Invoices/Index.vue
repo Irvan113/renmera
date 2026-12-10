@@ -1,0 +1,527 @@
+<template>
+  <AdminLayout>
+    <div class="flex flex-col gap-8 w-full max-w-7xl mx-auto pb-12">
+      
+      <!-- Top Title -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="font-headline-lg text-xl font-bold text-on-surface">Invoice Studio Rental</h1>
+          <p class="text-xs text-secondary mt-0.5">
+            Buat invoice resmi dengan Live Preview interaktif, kalkulasi DP, dan siap dicetak/diunduh.
+          </p>
+        </div>
+
+        <button 
+          type="button" 
+          @click="showCreateForm = !showCreateForm"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold shadow-sm transition-all active:scale-95"
+        >
+          <span class="material-symbols-outlined text-[18px]">{{ showCreateForm ? 'close' : 'add' }}</span>
+          <span>{{ showCreateForm ? 'Tutup Form' : 'Buat Invoice Baru' }}</span>
+        </button>
+      </div>
+
+      <!-- KARTU RINGKASAN PENERIMAAN HARI INI -->
+      <section class="bg-surface-container-low rounded-2xl p-5 shadow-xs border border-border-subtle/40 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <div class="w-14 h-14 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary shadow-xs shrink-0">
+            <span class="material-symbols-outlined text-[28px]">receipt_long</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="text-xs text-secondary font-semibold">Total Penerimaan Hari Ini</span>
+            <span class="font-display-lg text-2xl font-bold text-on-surface tabular-nums">{{ formatCurrency(today_total || 0) }}</span>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full bg-surface-container text-primary text-xs font-bold shrink-0">
+          {{ today_count || 0 }} Selesai
+        </span>
+      </section>
+
+      <!-- INVOICE GENERATOR WITH LIVE PREVIEW (TAMPIL JIKA SHOWCREATEFORM AKTIF) -->
+      <div v-if="showCreateForm" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        
+        <!-- Sisi Kiri: Form Input Invoice (5 Cols) -->
+        <div class="lg:col-span-5 bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-5">
+          <div class="flex items-center justify-between border-b border-border-subtle/50 pb-3">
+            <h2 class="font-bold text-sm text-on-surface">Data Tagihan Invoice</h2>
+            <span class="text-xs font-mono text-primary font-bold">LIVE DRAFT</span>
+          </div>
+
+          <form @submit.prevent="submitInvoice" class="flex flex-col gap-4">
+            
+            <!-- Pilih Peminjam -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold text-on-surface">Customer Peminjam *</label>
+              <select 
+                v-model="form.borrower_id" 
+                required 
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              >
+                <option value="" disabled>-- Pilih Data Peminjam --</option>
+                <option v-for="b in borrowers" :key="b.id" :value="b.id">
+                  {{ b.name }} ({{ b.whatsapp_number }})
+                </option>
+              </select>
+            </div>
+
+            <!-- Tautkan ke Rental (Opsional) -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold text-on-surface">Tautkan ke Peminjaman (Opsional)</label>
+              <select 
+                v-model="form.rental_id" 
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              >
+                <option value="">-- Tanpa Tautan Rental --</option>
+                <option v-for="r in rentals" :key="r.id" :value="r.id">
+                  {{ r.borrower?.name }} — {{ r.product?.name }} ({{ r.status_label }})
+                </option>
+              </select>
+            </div>
+
+            <!-- Tanggal Invoice & Jatuh Tempo -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-on-surface">Tanggal Invoice *</label>
+                <input 
+                  v-model="form.invoice_date" 
+                  type="date" 
+                  required 
+                  class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
+                />
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <label class="text-xs font-semibold text-on-surface">Jatuh Tempo</label>
+                <input 
+                  v-model="form.due_date" 
+                  type="date" 
+                  class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <!-- Items Form Generator -->
+            <div class="flex flex-col gap-3 pt-2 border-t border-border-subtle/50">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-on-surface">Daftar Peralatan / Jasa</label>
+                <button 
+                  type="button" 
+                  @click="addItemRow"
+                  class="text-xs text-primary font-bold hover:underline"
+                >
+                  + Tambah Baris
+                </button>
+              </div>
+
+              <div 
+                v-for="(item, idx) in form.items" 
+                :key="idx"
+                class="p-3 bg-surface-muted rounded-xl flex flex-col gap-2 border border-border-subtle/40"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <input 
+                    v-model="item.name" 
+                    type="text" 
+                    placeholder="Nama alat (e.g. Sony FX3)" 
+                    class="flex-1 px-3 py-1.5 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+                  />
+                  <button 
+                    v-if="form.items.length > 1"
+                    type="button" 
+                    @click="removeItemRow(idx)"
+                    class="text-error p-1 hover:bg-error-container/40 rounded"
+                  >
+                    <span class="material-symbols-outlined text-[16px]">close</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                  <div>
+                    <label class="text-[10px] text-secondary">Durasi</label>
+                    <input 
+                      v-model="item.duration" 
+                      type="text" 
+                      placeholder="24 Jam" 
+                      class="w-full px-2 py-1 rounded bg-surface-clean text-xs border border-border-subtle"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-secondary">Harga Satuan</label>
+                    <input 
+                      v-model.number="item.price" 
+                      type="number" 
+                      @input="recalculate"
+                      class="w-full px-2 py-1 rounded bg-surface-clean text-xs border border-border-subtle font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-secondary">Qty</label>
+                    <input 
+                      v-model.number="item.qty" 
+                      type="number" 
+                      min="1"
+                      @input="recalculate"
+                      class="w-full px-2 py-1 rounded bg-surface-clean text-xs border border-border-subtle"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Discount, DP, & Payment Status -->
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-border-subtle/50">
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-secondary">Potongan / Diskon (Rp)</label>
+                <input 
+                  v-model.number="form.discount" 
+                  type="number" 
+                  @input="recalculate"
+                  placeholder="0" 
+                  class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+                />
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <label class="text-xs font-semibold text-secondary">Uang Muka / DP (Rp)</label>
+                <input 
+                  v-model.number="form.down_payment" 
+                  type="number" 
+                  @input="recalculate"
+                  placeholder="0" 
+                  class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Status Pembayaran</label>
+              <select 
+                v-model="form.payment_status" 
+                class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+              >
+                <option value="unpaid">Belum Lunas (Unpaid)</option>
+                <option value="down_payment">Uang Muka (DP Terbayar)</option>
+                <option value="paid">Lunas (Paid)</option>
+              </select>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-secondary">Catatan Pembayaran</label>
+              <textarea 
+                v-model="form.notes" 
+                rows="2" 
+                placeholder="Pelunasan dilakukan saat pengembalian unit..." 
+                class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+              ></textarea>
+            </div>
+
+            <button 
+              type="submit" 
+              :disabled="form.processing"
+              class="w-full py-3 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-xs shadow-md transition-all active:scale-95 mt-2"
+            >
+              Terbitkan Invoice Resmi
+            </button>
+          </form>
+        </div>
+
+        <!-- Sisi Kanan: LIVE PREVIEW INVOICE (7 Cols) -->
+        <div class="lg:col-span-7 bg-surface-clean rounded-2xl p-8 shadow-sm border border-border-subtle flex flex-col gap-6">
+          <div class="flex items-center justify-between border-b border-border-subtle pb-4">
+            <div class="flex items-center gap-3">
+              <img :src="shop.logo_url" :alt="shop.name" class="h-8 w-auto object-contain" />
+              <div class="flex flex-col">
+                <span class="font-bold text-sm text-on-surface">{{ shop.name }}</span>
+                <span class="text-[10px] text-secondary">{{ shop.address }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-end">
+              <span class="font-mono text-sm font-bold text-primary">DRAFT-INV</span>
+              <span class="text-[11px] text-secondary">Tgl: {{ form.invoice_date || '-' }}</span>
+            </div>
+          </div>
+
+          <!-- Customer Live Preview -->
+          <div class="p-4 rounded-xl bg-surface-muted flex flex-col gap-1 text-xs">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Diterbitkan Kepada:</span>
+            <span class="font-bold text-sm text-on-surface">{{ selectedBorrower?.name || '[Pilih Customer]' }}</span>
+            <span class="text-secondary">{{ selectedBorrower?.whatsapp_number || '+62 ...' }} • {{ selectedBorrower?.email || 'email@...' }}</span>
+            <span class="text-secondary">{{ selectedBorrower?.address || 'Alamat domisili...' }}</span>
+          </div>
+
+          <!-- Live Table Preview -->
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="border-b border-border-subtle text-secondary font-bold uppercase text-[10px]">
+                <tr>
+                  <th class="py-2">Deskripsi Gear</th>
+                  <th class="py-2">Durasi</th>
+                  <th class="py-2 text-right">Harga Satuan</th>
+                  <th class="py-2 text-center">Qty</th>
+                  <th class="py-2 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border-subtle/50">
+                <tr v-for="(item, i) in form.items" :key="i">
+                  <td class="py-2.5 font-bold text-on-surface">{{ item.name || 'Alat belum diisi' }}</td>
+                  <td class="py-2.5 text-secondary">{{ item.duration || '24 Jam' }}</td>
+                  <td class="py-2.5 text-right tabular-nums">{{ formatCurrency(item.price || 0) }}</td>
+                  <td class="py-2.5 text-center">{{ item.qty || 1 }}</td>
+                  <td class="py-2.5 text-right font-bold tabular-nums">{{ formatCurrency((item.price || 0) * (item.qty || 1)) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Summary Calculations -->
+          <div class="flex flex-col gap-1.5 pt-3 border-t border-border-subtle text-xs">
+            <div class="flex items-center justify-between text-secondary">
+              <span>Subtotal:</span>
+              <span class="tabular-nums font-semibold">{{ formatCurrency(form.subtotal) }}</span>
+            </div>
+            <div v-if="form.discount > 0" class="flex items-center justify-between text-error font-medium">
+              <span>Potongan Diskon:</span>
+              <span class="tabular-nums">- {{ formatCurrency(form.discount) }}</span>
+            </div>
+            <div class="flex items-center justify-between font-bold text-sm text-on-surface pt-1 border-t border-border-subtle/40">
+              <span>Total Tagihan:</span>
+              <span class="text-primary tabular-nums">{{ formatCurrency(form.total_amount) }}</span>
+            </div>
+            <div v-if="form.down_payment > 0" class="flex items-center justify-between text-whatsapp-cta font-semibold">
+              <span>Uang Muka (DP):</span>
+              <span class="tabular-nums">{{ formatCurrency(form.down_payment) }}</span>
+            </div>
+            <div v-if="form.balance_due > 0" class="flex items-center justify-between font-bold text-on-surface">
+              <span>Sisa Pelunasan:</span>
+              <span class="tabular-nums text-error">{{ formatCurrency(form.balance_due) }}</span>
+            </div>
+          </div>
+
+          <!-- Payment Badge -->
+          <div class="flex items-center justify-between pt-2">
+            <span class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider"
+              :class="{
+                'bg-whatsapp-cta/15 text-whatsapp-cta': form.payment_status === 'paid',
+                'bg-primary-fixed text-primary': form.payment_status === 'down_payment',
+                'bg-error-container text-error': form.payment_status === 'unpaid',
+              }"
+            >
+              Status: {{ form.payment_status }}
+            </span>
+          </div>
+
+          <!-- Tombol Aksi Cetak & Kirim WA -->
+          <div class="grid grid-cols-2 gap-3 pt-2 border-t border-border-subtle/50">
+            <button 
+              type="button" 
+              @click="printPreview"
+              class="py-2.5 rounded-xl bg-surface-muted hover:bg-surface-container text-on-surface text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+            >
+              <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
+              <span>Cetak Draft</span>
+            </button>
+            <a 
+              :href="waUrl" 
+              target="_blank" 
+              rel="noopener noreferrer"
+              class="py-2.5 rounded-xl bg-whatsapp-cta hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+            >
+              <span class="material-symbols-outlined text-[18px]">send</span>
+              <span>Kirim WA</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- DAFTAR INVOICE TERBIT -->
+      <section class="bg-surface-clean rounded-2xl shadow-xs border border-border-subtle/50 overflow-hidden flex flex-col">
+        <div class="p-4 border-b border-border-subtle/50 flex items-center justify-between">
+          <h3 class="font-bold text-sm text-on-surface">Riwayat Arsip Invoice Diterbitkan</h3>
+          <span class="text-xs text-secondary font-semibold">{{ invoices.total || 0 }} Invoice</span>
+        </div>
+
+        <div v-if="invoices.data.length > 0" class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-surface-muted/80 text-secondary uppercase font-semibold border-b border-border-subtle/60">
+              <tr>
+                <th class="py-3 px-4">No. Invoice</th>
+                <th class="py-3 px-4">Customer Peminjam</th>
+                <th class="py-3 px-4">Tanggal</th>
+                <th class="py-3 px-4">Total Tagihan</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Tindakan</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border-subtle/40">
+              <tr v-for="inv in invoices.data" :key="inv.id" class="hover:bg-surface-muted/50 transition-colors">
+                <td class="py-3 px-4 font-mono font-bold text-primary">{{ inv.invoice_number }}</td>
+                <td class="py-3 px-4 font-bold text-on-surface">{{ inv.borrower?.name }}</td>
+                <td class="py-3 px-4 text-secondary">{{ formatDate(inv.invoice_date) }}</td>
+                <td class="py-3 px-4 font-bold tabular-nums">{{ formatCurrency(inv.total_amount) }}</td>
+                <td class="py-3 px-4">
+                  <span 
+                    class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                    :class="{
+                      'bg-whatsapp-cta/15 text-whatsapp-cta': inv.payment_status === 'paid',
+                      'bg-primary-fixed text-primary': inv.payment_status === 'down_payment',
+                      'bg-error-container text-error': inv.payment_status === 'unpaid',
+                    }"
+                  >
+                    {{ inv.payment_status }}
+                  </span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                  <div class="flex items-center justify-end gap-1">
+                    <Link 
+                      :href="`/admin/invoice/${inv.id}`"
+                      class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
+                      title="Detail & Cetak"
+                    >
+                      <span class="material-symbols-outlined text-[18px]">visibility</span>
+                    </Link>
+                    <a 
+                      :href="`/admin/invoice/${inv.id}/pdf`"
+                      class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
+                      title="Unduh PDF"
+                    >
+                      <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
+                    </a>
+                    <button 
+                      type="button" 
+                      @click="deleteInvoice(inv)"
+                      class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
+                      title="Hapus Invoice"
+                    >
+                      <span class="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p v-else class="text-xs text-secondary p-8 text-center">
+          Belum ada invoice yang diterbitkan. Klik tombol "Buat Invoice Baru" untuk membuat invoice sewa.
+        </p>
+      </section>
+    </div>
+  </AdminLayout>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+import { useForm, router, usePage, Link } from '@inertiajs/vue3';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useCart } from '@/Composables/useCart';
+
+const props = defineProps({
+  invoices: Object,
+  borrowers: Array,
+  products: Array,
+  rentals: {
+    type: Array,
+    default: () => [],
+  },
+  today_total: {
+    type: Number,
+    default: 0,
+  },
+  today_count: {
+    type: Number,
+    default: 0,
+  },
+});
+
+const page = usePage();
+const shop = computed(() => page.props.shop || {});
+const { formatCurrency } = useCart();
+
+const showCreateForm = ref(false);
+
+/** SRS 6.1-a-3: tanggal ditampilkan dengan format DD-MM-YYYY. */
+const formatDate = (value) => {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  return `${day}-${month}-${d.getFullYear()}`;
+};
+
+const form = useForm({
+  borrower_id: '',
+  rental_id: '',
+  invoice_date: new Date().toISOString().substring(0, 10),
+  due_date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10),
+  items: [
+    { name: 'Sony Alpha A7 IV (Body Only)', duration: '24 Jam', price: 350000, qty: 1, subtotal: 350000 },
+  ],
+  subtotal: 350000,
+  discount: 0,
+  total_amount: 350000,
+  down_payment: 0,
+  balance_due: 350000,
+  payment_status: 'paid',
+  notes: '',
+});
+
+const selectedBorrower = computed(() => {
+  return props.borrowers?.find(b => b.id === form.borrower_id) || null;
+});
+
+const waUrl = computed(() => {
+  const cleanNumber = (selectedBorrower.value?.whatsapp_number || '').replace(/\D/g, '');
+  let text = `*Invoice ${shop.value.name || 'CinemaGear'}*\n`;
+  text += `Kepada: ${selectedBorrower.value?.name || '-'}\n`;
+  text += `Tanggal: ${form.invoice_date || '-'}\n\n`;
+  form.items.forEach((item, i) => {
+    text += `${i + 1}. ${item.name || 'Alat'} (${item.duration || '24 Jam'}) x${item.qty || 1} = ${formatCurrency((item.price || 0) * (item.qty || 1))}\n`;
+  });
+  text += `\nSubtotal: ${formatCurrency(form.subtotal)}\n`;
+  if (form.discount > 0) text += `Diskon: -${formatCurrency(form.discount)}\n`;
+  text += `*Total: ${formatCurrency(form.total_amount)}*\n`;
+  if (form.down_payment > 0) text += `DP: ${formatCurrency(form.down_payment)}\nSisa: ${formatCurrency(form.balance_due)}\n`;
+  text += `Status: ${form.payment_status}`;
+  return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(text)}`;
+});
+
+const printPreview = () => {
+  window.print();
+};
+
+const addItemRow = () => {
+  form.items.push({ name: '', duration: '24 Jam', price: 0, qty: 1, subtotal: 0 });
+};
+
+const removeItemRow = (idx) => {
+  form.items.splice(idx, 1);
+  recalculate();
+};
+
+const recalculate = () => {
+  let sub = 0;
+  form.items.forEach(item => {
+    item.subtotal = (Number(item.price) || 0) * (Number(item.qty) || 1);
+    sub += item.subtotal;
+  });
+  form.subtotal = sub;
+  form.total_amount = Math.max(0, sub - (Number(form.discount) || 0));
+  form.balance_due = Math.max(0, form.total_amount - (Number(form.down_payment) || 0));
+};
+
+const submitInvoice = () => {
+  recalculate();
+  form.post('/admin/invoice', {
+    onSuccess: () => {
+      showCreateForm.value = false;
+    },
+  });
+};
+
+const deleteInvoice = (inv) => {
+  if (confirm(`Hapus invoice ${inv.invoice_number}?`)) {
+    router.delete(`/admin/invoice/${inv.id}`);
+  }
+};
+</script>

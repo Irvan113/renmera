@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200">
+  <rect width="300" height="200" fill="#f1f5f9" />
+  <g transform="translate(110, 60)" fill="#94a3b8">
+    <path d="M4 14h14l4-8h16l4 8h14c4.4 0 8 3.6 8 8v34c0 4.4-3.6 8-8 8H4c-4.4 0-8-3.6-8-8V22c0-4.4 3.6-8 8-8zm36 40c11 0 20-9 20-20s-9-20-20-20-20 9-20 20 9 20 20 20zm0-8c-6.6 0-12-5.4-12-12s5.4-12 12-12 12 5.4 12 12-5.4 12-12 12z"/>
+  </g>
+  <text x="150" y="150" font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="#94a3b8" text-anchor="middle">Cinema Equipment</text>
+</svg>

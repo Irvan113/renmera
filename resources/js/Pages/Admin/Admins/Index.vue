@@ -1,0 +1,181 @@
+<template>
+  <AdminLayout>
+    <div class="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-12">
+      
+      <!-- Top Title -->
+      <div>
+        <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Akun Admin</h1>
+        <p class="text-xs text-secondary mt-0.5">
+          Manajemen kredensial username dan password staf operasional studio CinemaGear.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+        
+        <!-- Sisi Kiri: Form Tambah Admin Baru (5 Cols) -->
+        <div class="md:col-span-5 bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
+          <h2 class="font-bold text-sm text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px] text-primary">person_add</span>
+            <span>Tambah Admin Baru</span>
+          </h2>
+
+          <form @submit.prevent="submit" class="flex flex-col gap-3.5">
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Nama Lengkap *</label>
+              <input 
+                v-model="form.name"
+                type="text" 
+                required
+                placeholder="Nama staf admin"
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Username *</label>
+              <input 
+                v-model="form.username"
+                type="text" 
+                required
+                placeholder="username unik"
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              />
+              <span v-if="form.errors.username" class="text-xs text-error">{{ form.errors.username }}</span>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Email Staf *</label>
+              <input 
+                v-model="form.email"
+                type="email" 
+                required
+                placeholder="email@cinemagear.id"
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              />
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Password *</label>
+              <input 
+                v-model="form.password"
+                type="password" 
+                required
+                minlength="8"
+                placeholder="Min. 8 karakter: huruf besar, kecil, angka, simbol"
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              />
+              <span v-if="form.errors.password" class="text-xs text-error">{{ form.errors.password }}</span>
+            </div>
+
+            <div class="flex flex-col gap-1">
+              <label class="text-xs font-semibold text-on-surface">Peran (Role)</label>
+              <input 
+                :value="'Staf Admin Operasional (otomatis)'"
+                type="text"
+                readonly
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-secondary border border-border-subtle cursor-not-allowed"
+              />
+              <span class="text-[10px] text-secondary">Akun baru selalu berrole admin dan tidak dapat dipilih manual.</span>
+            </div>
+
+            <p v-if="admins.length >= maxAdmins" class="text-xs text-error font-semibold">
+              Jumlah akun admin sudah mencapai batas maksimal {{ maxAdmins }} akun.
+            </p>
+
+            <button 
+              type="submit" 
+              :disabled="form.processing"
+              class="w-full py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-60 mt-1"
+            >
+              + Buat Akun Admin
+            </button>
+          </form>
+        </div>
+
+        <!-- Sisi Kanan: Daftar Admin Terdaftar (7 Cols) -->
+        <div class="md:col-span-7 bg-surface-clean rounded-2xl shadow-xs border border-border-subtle/50 overflow-hidden flex flex-col">
+          <div class="p-4 border-b border-border-subtle/50 flex items-center justify-between">
+            <h3 class="font-bold text-sm text-on-surface">Daftar Akun Admin</h3>
+            <span class="text-xs text-secondary">{{ admins.length }} Pengguna</span>
+          </div>
+
+          <div class="divide-y divide-border-subtle/40">
+            <div 
+              v-for="u in admins" 
+              :key="u.id"
+              class="p-4 flex items-center justify-between gap-4 hover:bg-surface-muted/50 transition-colors"
+            >
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary font-bold text-xs shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">person</span>
+                </div>
+                <div class="flex flex-col">
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-xs text-on-surface">{{ u.name }}</span>
+                    <span 
+                      class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                      :class="u.role === 'superadmin' ? 'bg-primary-container text-on-primary' : 'bg-surface-muted text-secondary'"
+                    >
+                      {{ u.role }}
+                    </span>
+                  </div>
+                  <span class="text-[11px] text-secondary font-mono">{{ u.username }} • {{ u.email }}</span>
+                </div>
+              </div>
+
+              <!-- Delete (Cannot delete self) -->
+              <button 
+                v-if="u.id !== $page.props.auth?.user?.id"
+                type="button" 
+                @click="deleteAdmin(u)"
+                class="p-1.5 rounded-lg text-secondary hover:text-error hover:bg-error-container/40 transition-colors"
+                title="Hapus Akun"
+              >
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+              </button>
+              <span v-else class="text-[10px] text-secondary font-semibold italic">Akun Anda</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </AdminLayout>
+</template>
+
+<script setup>
+import { computed } from 'vue';
+import { useForm, router } from '@inertiajs/vue3';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+
+const props = defineProps({
+  admins: {
+    type: Array,
+    default: () => [],
+  },
+  max_admins: {
+    type: Number,
+    default: 3,
+  },
+});
+
+const maxAdmins = computed(() => props.max_admins || 3);
+
+const form = useForm({
+  name: '',
+  username: '',
+  email: '',
+  password: '',
+});
+
+const submit = () => {
+  form.post('/admin/kelola-admin', {
+    onSuccess: () => form.reset(),
+  });
+};
+
+const deleteAdmin = (u) => {
+  if (confirm(`Hapus akun admin '${u.username}'?`)) {
+    router.delete(`/admin/kelola-admin/${u.id}`);
+  }
+};
+</script>

@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Category;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class CategoryController extends Controller
+{
+    public function index(): Response
+    {
+        $categories = Category::withCount('products')->orderBy('sort_order')->get();
+
+        return Inertia::render('Admin/Categories/Index', [
+            'categories' => $categories,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'icon' => ['nullable', 'string', 'max:50'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $slug = Str::slug($validated['name']);
+        $original = $slug;
+        $c = 1;
+        while (Category::where('slug', $slug)->exists()) {
+            $slug = "{$original}-{$c}";
+            $c++;
+        }
+
+        $maxSort = Category::max('sort_order') ?? 0;
+
+        Category::create([
+            'name' => $validated['name'],
+            'slug' => $slug,
+            'icon' => $validated['icon'] ?? 'photo_camera',
+            'description' => $validated['description'] ?? '',
+            'is_active' => true,
+            'sort_order' => $maxSort + 1,
+        ]);
+
+        return back()->with('success', "Kategori '{$validated['name']}' berhasil ditambahkan.");
+    }
+
+    public function destroy(Category $category): RedirectResponse
+    {
+        $name = $category->name;
+        $category->delete();
+
+        return back()->with('success', "Kategori '{$name}' berhasil dihapus.");
+    }
+}
