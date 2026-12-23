@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\MediaCmsController;
 use App\Http\Controllers\Admin\PartnershipController;
 use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\RentalHistoryController;
+use App\Http\Controllers\Admin\RentalStatusController;
 use App\Http\Controllers\Admin\ShopInfoController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
@@ -51,7 +52,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
         // 2. Kelola Katalog (Upload Gambar maks 20, Deskripsi, Harga)
-        Route::resource('katalog', GearCatalogController::class)->names('catalog');
+        Route::resource('katalog', GearCatalogController::class)
+            ->parameters(['katalog' => 'product'])
+            ->names('catalog');
         Route::delete('katalog/images/{image}', [GearCatalogController::class, 'deleteImage'])->name('catalog.image.delete');
 
         // 3. Kelola Kategori (Tambah & Hapus Kategori Filter)
@@ -63,9 +66,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('peminjam/{borrower}/foto/{type}', [BorrowerController::class, 'photo'])
             ->whereIn('type', ['selfie', 'ktp'])
             ->name('borrowers.photo');
-        Route::resource('peminjam', BorrowerController::class)->names('borrowers');
+        Route::resource('peminjam', BorrowerController::class)
+            ->parameters(['peminjam' => 'borrower'])
+            ->except(['create', 'edit'])
+            ->names('borrowers');
 
         // 8. Kelola Booking, Status Peminjaman Alat dan Perpanjangan Peminjaman
+        Route::get('/status-alat', [RentalStatusController::class, 'index'])->name('rentalStatus.index');
         Route::get('/booking', [BookingController::class, 'index'])->name('bookings.index');
         Route::get('/booking/create', [BookingController::class, 'create'])->name('bookings.create');
         Route::get('/booking/availability', [BookingController::class, 'availability'])->name('bookings.availability');
@@ -75,6 +82,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/booking/batch/{code}/reject', [BookingController::class, 'rejectBatch'])->name('bookings.batch.reject');
         Route::get('/booking/gear/{product}', [BookingController::class, 'showGear'])->name('bookings.showGear');
         Route::post('/booking/gear/{product}/borrower', [BookingController::class, 'storeBorrowerToGear'])->name('bookings.storeBorrower');
+        Route::put('/booking/rental/{rental}/gear', [BookingController::class, 'changeGear'])->name('bookings.changeGear');
         Route::put('/booking/rental/{rental}', [BookingController::class, 'updateBooking'])->name('bookings.updateBooking');
         Route::post('/booking/rental/{rental}/approve', [BookingController::class, 'approve'])->name('bookings.approve');
         Route::post('/booking/rental/{rental}/reject', [BookingController::class, 'reject'])->name('bookings.reject');
@@ -107,6 +115,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // 4. Kelola Carousel, Banner dan Logo Toko
         Route::get('/media', [MediaCmsController::class, 'index'])->name('media.index');
         Route::post('/media/carousel', [MediaCmsController::class, 'storeCarousel'])->name('media.carousel.store');
+        Route::put('/media/carousel/{carousel}', [MediaCmsController::class, 'updateCarousel'])->name('media.carousel.update');
         Route::post('/media/carousel/{carousel}/toggle', [MediaCmsController::class, 'toggleCarousel'])->name('media.carousel.toggle');
         Route::delete('/media/carousel/{carousel}', [MediaCmsController::class, 'destroyCarousel'])->name('media.carousel.destroy');
         Route::post('/media/banner', [MediaCmsController::class, 'updateBanner'])->name('media.banner.update');
@@ -115,6 +124,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // 5. Kelola Diskon Promosi & Paket Kombo
         Route::get('/diskon-promosi', [PromotionController::class, 'index'])->name('promotions.index');
         Route::post('/diskon-promosi/discount', [PromotionController::class, 'storeDiscount'])->name('promotions.discount.store');
+        Route::put('/diskon-promosi/discount/{promotion}', [PromotionController::class, 'updateDiscount'])->name('promotions.discount.update');
         Route::post('/diskon-promosi/discount/{promotion}/toggle', [PromotionController::class, 'toggleDiscount'])->name('promotions.discount.toggle');
         Route::delete('/diskon-promosi/discount/{promotion}', [PromotionController::class, 'destroyDiscount'])->name('promotions.discount.destroy');
         Route::post('/diskon-promosi/combo', [PromotionController::class, 'storeCombo'])->name('promotions.combo.store');
@@ -124,6 +134,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // 6. Kelola Partnership (Maks 20 logo + link)
         Route::get('/partnership', [PartnershipController::class, 'index'])->name('partnerships.index');
         Route::post('/partnership', [PartnershipController::class, 'store'])->name('partnerships.store');
+        Route::put('/partnership/{partnership}', [PartnershipController::class, 'update'])->name('partnerships.update');
         Route::delete('/partnership/{partnership}', [PartnershipController::class, 'destroy'])->name('partnerships.destroy');
 
         // 10b. Kelola Info Toko (Kontak, Instagram, Alamat, Jam Operasional)

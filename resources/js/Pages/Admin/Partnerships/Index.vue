@@ -20,10 +20,10 @@
       <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
         
         <!-- Sisi Kiri: Form Upload Logo Partner & Follow-up Link (5 Cols) -->
-        <div class="md:col-span-5 bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
+        <div ref="formEl" class="md:col-span-5 bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
           <h2 class="font-bold text-sm text-on-surface flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px] text-primary">add_link</span>
-            <span>Tambah Partner Baru</span>
+            <span class="material-symbols-outlined text-[20px] text-primary">{{ editing ? 'edit' : 'add_link' }}</span>
+            <span>{{ editing ? 'Ubah Partner' : 'Tambah Partner Baru' }}</span>
           </h2>
 
           <form @submit.prevent="submit" class="flex flex-col gap-4">
@@ -36,11 +36,13 @@
                 placeholder="Contoh: Sony Cinema Line, Canon EOS"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.name" class="text-xs text-error">{{ form.errors.name }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Logo Partner (File / Storage) *</label>
+              <label class="text-xs font-semibold text-on-surface">{{ editing ? 'Ganti Logo (kosongkan bila tidak diganti)' : 'Logo Partner (File / Storage) *' }}</label>
               <input 
+                :key="fileKey"
                 type="file" 
                 accept="image/*"
                 @change="e => form.logo = e.target.files[0]"
@@ -52,6 +54,8 @@
                 placeholder="Atau path/URL storage (misal: /storage/partnerships/sony.svg)"
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.logo" class="text-xs text-error">{{ form.errors.logo }}</span>
+              <span v-if="form.errors.logo_url" class="text-xs text-error">{{ form.errors.logo_url }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
@@ -62,14 +66,23 @@
                 placeholder="https://sony.com atau https://instagram.com/..."
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.target_url" class="text-xs text-error">{{ form.errors.target_url }}</span>
             </div>
 
             <button 
               type="submit" 
-              :disabled="form.processing || partnerships.length >= 20"
+              :disabled="form.processing || (!editing && partnerships.length >= 20)"
               class="w-full py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-xs shadow-sm transition-all active:scale-95 disabled:opacity-50"
             >
-              + Tambahkan Partnership
+              {{ editing ? 'Simpan Perubahan' : '+ Tambahkan Partnership' }}
+            </button>
+            <button 
+              v-if="editing"
+              type="button" 
+              @click="resetForm"
+              class="w-full py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-bold transition-all"
+            >
+              Batal
             </button>
           </form>
         </div>
@@ -103,14 +116,24 @@
                 </div>
               </div>
 
-              <button 
-                type="button" 
-                @click="deletePartner(p)"
-                class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
-                title="Hapus Logo"
-              >
-                <span class="material-symbols-outlined text-[18px]">delete</span>
-              </button>
+              <div class="flex items-center gap-1">
+                <button 
+                  type="button" 
+                  @click="editPartner(p)"
+                  class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
+                  title="Ubah Partner"
+                >
+                  <span class="material-symbols-outlined text-[18px]">edit</span>
+                </button>
+                <button 
+                  type="button" 
+                  @click="deletePartner(p)"
+                  class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
+                  title="Hapus Logo"
+                >
+                  <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -124,6 +147,7 @@
 </template>
 
 <script setup>
+import { ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 
@@ -141,15 +165,48 @@ const form = useForm({
   target_url: '',
 });
 
+const editing = ref(null);
+const formEl = ref(null);
+// Input file dibuat ulang agar nama berkas lama tidak tertinggal.
+const fileKey = ref(0);
+
+const resetForm = () => {
+  editing.value = null;
+  fileKey.value++;
+  form.reset();
+  form.clearErrors();
+};
+
+const editPartner = (p) => {
+  resetForm();
+  editing.value = p;
+  form.name = p.name;
+  form.target_url = p.target_url === '#' ? '' : p.target_url || '';
+  formEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
 const submit = () => {
-  form.post('/admin/partnership', {
-    onSuccess: () => form.reset(),
+  if (editing.value) {
+    // PHP tidak membaca berkas dari request PUT, jadi kirim POST + _method.
+    form
+      .transform((data) => ({ ...data, _method: 'put' }))
+      .post(`/admin/partnership/${editing.value.id}`, {
+        preserveScroll: true,
+        onSuccess: resetForm,
+      });
+    return;
+  }
+
+  form.transform((data) => data).post('/admin/partnership', {
+    onSuccess: resetForm,
   });
 };
 
 const deletePartner = (p) => {
   if (confirm(`Hapus partner '${p.name}'?`)) {
-    router.delete(`/admin/partnership/${p.id}`);
+    router.delete(`/admin/partnership/${p.id}`, {
+      onSuccess: () => editing.value?.id === p.id && resetForm(),
+    });
   }
 };
 </script>

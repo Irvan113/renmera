@@ -23,7 +23,9 @@
         </div>
 
         <!-- Form Tambah Diskon -->
-        <form @submit.prevent="submitDiscount" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 grid grid-cols-1 md:grid-cols-3 gap-3">
+        <form ref="discountFormEl" @submit.prevent="submitDiscount" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 grid grid-cols-1 md:grid-cols-3 gap-3">
+          <span v-if="editingDiscount" class="md:col-span-3 text-xs font-bold text-on-surface">Ubah Diskon: {{ editingDiscount.title }}</span>
+
           <div class="flex flex-col gap-1 md:col-span-2">
             <label class="text-[11px] font-semibold text-secondary">Judul Promosi *</label>
             <input 
@@ -33,6 +35,7 @@
               placeholder="Contoh: Diskon Weekend Creator 20%" 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
+            <span v-if="discountForm.errors.title" class="text-[10px] text-error">{{ discountForm.errors.title }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
@@ -58,22 +61,26 @@
               placeholder="Berlaku untuk rental kamera Sony dan lensa G-Master hari Sabtu-Minggu" 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
+            <span v-if="discountForm.errors.description" class="text-[10px] text-error">{{ discountForm.errors.description }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-semibold text-secondary">Berlaku Mulai</label>
+            <label class="text-[11px] font-semibold text-secondary">Berlaku Mulai *</label>
             <input 
               v-model="discountForm.valid_from" 
               type="date" 
+              required 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
+            <span v-if="discountForm.errors.valid_from" class="text-[10px] text-error">{{ discountForm.errors.valid_from }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-semibold text-secondary">Berlaku Hingga</label>
+            <label class="text-[11px] font-semibold text-secondary">Berlaku Hingga *</label>
             <input 
               v-model="discountForm.valid_until" 
               type="date" 
+              required 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
             <span v-if="discountForm.errors.valid_until" class="text-[10px] text-error">{{ discountForm.errors.valid_until }}</span>
@@ -86,7 +93,7 @@
             </label>
             <div class="max-h-32 overflow-y-auto p-2 rounded-lg bg-surface-clean border border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               <label 
-                v-for="p in products" 
+                v-for="p in discountProducts" 
                 :key="p.id"
                 class="flex items-center gap-2 text-[11px] text-on-surface cursor-pointer"
               >
@@ -100,14 +107,27 @@
               </label>
             </div>
             <span class="text-[10px] text-secondary">Satu peralatan hanya dapat memiliki satu diskon yang sedang berlaku.</span>
+            <span v-if="deletedProductCount > 0" class="text-[10px] text-error">
+              {{ deletedProductCount }} alat pada promo ini sudah dihapus dari katalog. Pilih minimal satu alat, karena bila dikosongkan promo berlaku untuk semua alat.
+            </span>
+            <span v-if="productError" class="text-[10px] text-error">{{ productError }}</span>
           </div>
 
-          <div class="md:col-span-3 flex justify-end pt-1">
+          <div class="md:col-span-3 flex justify-end gap-2 pt-1">
+            <button 
+              v-if="editingDiscount"
+              type="button" 
+              @click="cancelEditDiscount"
+              class="px-5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold transition-all"
+            >
+              Batal
+            </button>
             <button 
               type="submit"
+              :disabled="discountForm.processing"
               class="px-5 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all shadow-xs"
             >
-              + Simpan Diskon
+              {{ editingDiscount ? 'Simpan Perubahan' : '+ Simpan Diskon' }}
             </button>
           </div>
         </form>
@@ -126,6 +146,9 @@
               <div class="flex flex-col">
                 <span class="font-bold text-xs text-on-surface">{{ d.title }}</span>
                 <span class="text-[11px] text-secondary line-clamp-1">{{ d.description }}</span>
+                <span v-if="d.valid_from && d.valid_until" class="text-[10px] text-secondary">{{ formatDate(d.valid_from) }} s.d. {{ formatDate(d.valid_until) }}</span>
+                <span v-else class="text-[10px] text-error">Tanggal belum lengkap, isi lewat tombol ubah.</span>
+                <span v-if="promo_conflicts[d.id]" class="text-[10px] text-error">Bentrok dengan '{{ promo_conflicts[d.id] }}'.</span>
               </div>
             </div>
 
@@ -137,6 +160,14 @@
                 :class="d.is_active ? 'bg-whatsapp-cta/15 text-whatsapp-cta' : 'bg-surface-muted text-secondary'"
               >
                 {{ d.is_active ? 'Aktif' : 'Nonaktif' }}
+              </button>
+              <button 
+                type="button" 
+                @click="editDiscount(d)"
+                class="p-1 rounded text-secondary hover:text-primary transition-colors"
+                title="Ubah"
+              >
+                <span class="material-symbols-outlined text-[18px]">edit</span>
               </button>
               <button 
                 type="button" 
@@ -312,6 +343,7 @@
 </template>
 
 <script setup>
+import { computed, ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
@@ -320,6 +352,14 @@ const props = defineProps({
   promotions: Array,
   combos: Array,
   products: Array,
+  promo_products: {
+    type: Array,
+    default: () => [],
+  },
+  promo_conflicts: {
+    type: Object,
+    default: () => ({}),
+  },
 });
 
 const { formatCurrency } = useCart();
@@ -334,7 +374,57 @@ const discountForm = useForm({
   applicable_product_ids: [],
 });
 
+const editingDiscount = ref(null);
+const discountFormEl = ref(null);
+const deletedProductCount = ref(0);
+
+const discountProducts = computed(() => [...props.products, ...props.promo_products]);
+
+const productError = computed(() => {
+  const key = Object.keys(discountForm.errors).find((k) => k.startsWith('applicable_product_ids'));
+  return key ? discountForm.errors[key] : '';
+});
+
+/** Tanggal lokal untuk input date; potongan string UTC bisa mundur sehari. */
+const inputDate = (value) => (value ? new Date(value).toLocaleDateString('sv-SE') : '');
+
+/** SRS 6.1-a-3: tanggal ditampilkan dengan format DD-MM-YYYY. */
+const formatDate = (value) => inputDate(value).split('-').reverse().join('-');
+
+const editDiscount = (d) => {
+  const ids = (d.applicable_product_ids || []).map(Number);
+  const known = ids.filter((id) => discountProducts.value.some((p) => p.id === id));
+
+  editingDiscount.value = d;
+  deletedProductCount.value = ids.length - known.length;
+  discountForm.clearErrors();
+  Object.assign(discountForm, {
+    title: d.title,
+    description: d.description || '',
+    discount_percentage: Number(d.discount_percentage),
+    valid_from: inputDate(d.valid_from),
+    valid_until: inputDate(d.valid_until),
+    applicable_product_ids: known,
+  });
+  discountFormEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+const cancelEditDiscount = () => {
+  editingDiscount.value = null;
+  deletedProductCount.value = 0;
+  discountForm.reset();
+  discountForm.clearErrors();
+};
+
 const submitDiscount = () => {
+  if (editingDiscount.value) {
+    discountForm.put(`/admin/diskon-promosi/discount/${editingDiscount.value.id}`, {
+      preserveScroll: true,
+      onSuccess: cancelEditDiscount,
+    });
+    return;
+  }
+
   discountForm.post('/admin/diskon-promosi/discount', {
     onSuccess: () => discountForm.reset(),
   });
@@ -346,7 +436,9 @@ const toggleDiscount = (d) => {
 
 const deleteDiscount = (d) => {
   if (confirm(`Hapus diskon '${d.title}'?`)) {
-    router.delete(`/admin/diskon-promosi/discount/${d.id}`);
+    router.delete(`/admin/diskon-promosi/discount/${d.id}`, {
+      onSuccess: () => editingDiscount.value?.id === d.id && cancelEditDiscount(),
+    });
   }
 };
 

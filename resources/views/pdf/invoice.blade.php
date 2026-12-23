@@ -134,7 +134,7 @@
         </tr>
         <tr>
             <td class="muted">Sisa Pelunasan</td>
-            <td class="right">{{ $rupiah($invoice->balance_due) }}</td>
+            <td class="right">{{ $rupiah($invoice->payment_status === 'paid' ? 0 : $invoice->balance_due) }}</td>
         </tr>
     @endif
 </table>

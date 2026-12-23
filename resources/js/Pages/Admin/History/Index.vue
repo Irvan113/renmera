@@ -75,7 +75,10 @@
                       class="w-9 h-9 rounded-xl object-cover bg-surface-muted border border-border-subtle shrink-0" 
                     />
                     <div class="flex flex-col">
-                      <span class="font-bold text-sm text-on-surface">{{ log.borrower?.name }}</span>
+                      <Link v-if="log.borrower?.id" :href="`/admin/peminjam/${log.borrower.id}`" class="font-bold text-sm text-on-surface hover:text-primary transition-colors">
+                        {{ log.borrower?.name }}
+                      </Link>
+                      <span v-else class="font-bold text-sm text-on-surface">{{ log.borrower?.name }}</span>
                       <span class="text-[11px] text-secondary">{{ log.borrower?.whatsapp_number }}</span>
                     </div>
                   </div>
@@ -84,7 +87,10 @@
                 <!-- 2. Nama Alat yang Dipinjam -->
                 <td class="py-3.5 px-6">
                   <div class="flex flex-col">
-                    <span class="font-bold text-sm text-on-surface">{{ log.product?.name }}</span>
+                    <Link v-if="log.product?.id" :href="`/admin/booking/gear/${log.product.id}`" class="font-bold text-sm text-on-surface hover:text-primary transition-colors">
+                      {{ log.product?.name }}
+                    </Link>
+                    <span v-else class="font-bold text-sm text-on-surface">{{ log.product?.name }}</span>
                     <span class="text-[11px] text-secondary font-mono">{{ log.product?.model_code || 'CG-ITEM' }}</span>
                   </div>
                 </td>

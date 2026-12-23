@@ -96,7 +96,9 @@
                 </span>
               </div>
               <div class="flex flex-col min-w-0">
-                <span class="font-bold text-sm text-on-surface truncate">{{ b.name }}</span>
+                <Link :href="`/admin/peminjam/${b.id}`" class="font-bold text-sm text-on-surface truncate hover:text-primary transition-colors">
+                  {{ b.name }}
+                </Link>
                 <span class="text-xs text-secondary truncate">{{ b.email }}</span>
               </div>
             </div>
@@ -142,13 +144,20 @@
 
             <!-- Col 5: Rental Log (1 Col) -->
             <div class="xl:col-span-1 flex xl:justify-center">
-              <span class="px-2.5 py-1 rounded-full bg-surface-muted text-on-surface font-semibold text-[11px]">
-                {{ b.completed_rentals_count || 0 }}x Sewa
+              <span class="px-2.5 py-1 rounded-full bg-surface-muted text-on-surface font-semibold text-[11px]" title="Total transaksi sewa">
+                {{ b.total_rentals_count || 0 }}x Sewa
               </span>
             </div>
 
             <!-- Col 6: Tindakan Edit & Hapus (1 Col) -->
             <div class="xl:col-span-1 flex items-center justify-end gap-1">
+              <Link
+                :href="`/admin/peminjam/${b.id}`"
+                class="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-surface-muted flex items-center justify-center transition-colors"
+                title="Lihat Detail Peminjam"
+              >
+                <span class="material-symbols-outlined text-[18px]">visibility</span>
+              </Link>
               <button 
                 type="button" 
                 @click="openModalEdit(b)"
@@ -238,6 +247,7 @@
                 placeholder="Contoh: Aditya Pratama" 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="borrowerForm.errors.name" class="text-xs text-error">{{ borrowerForm.errors.name }}</span>
             </div>
 
             <!-- Nomor WhatsApp Aktif -->
@@ -253,6 +263,7 @@
                 placeholder="Contoh: 081299887711" 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="borrowerForm.errors.whatsapp_number" class="text-xs text-error">{{ borrowerForm.errors.whatsapp_number }}</span>
             </div>
 
             <!-- Email Peminjam -->
@@ -268,6 +279,7 @@
                 placeholder="Contoh: aditya.pratama@filmcrew.id" 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="borrowerForm.errors.email" class="text-xs text-error">{{ borrowerForm.errors.email }}</span>
             </div>
 
             <!-- Alamat Lengkap Domisili Peminjam -->
@@ -283,6 +295,7 @@
                 placeholder="Alamat domisili lengkap beserta RT/RW, Kecamatan, Kota/Kabupaten..." 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none leading-relaxed"
               ></textarea>
+              <span v-if="borrowerForm.errors.address" class="text-xs text-error">{{ borrowerForm.errors.address }}</span>
             </div>
 
             <!-- Foto Selfie Peminjam -->
@@ -305,6 +318,8 @@
                 placeholder="Atau path/URL storage (misal: /storage/borrowers/selfie.jpg)" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="borrowerForm.errors.selfie" class="text-xs text-error">{{ borrowerForm.errors.selfie }}</span>
+              <span v-if="borrowerForm.errors.selfie_url" class="text-xs text-error">{{ borrowerForm.errors.selfie_url }}</span>
             </div>
 
             <!-- Foto KTP Peminjam -->
@@ -327,6 +342,8 @@
                 placeholder="Atau path/URL storage (misal: /storage/borrowers/ktp.jpg)" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="borrowerForm.errors.ktp" class="text-xs text-error">{{ borrowerForm.errors.ktp }}</span>
+              <span v-if="borrowerForm.errors.ktp_url" class="text-xs text-error">{{ borrowerForm.errors.ktp_url }}</span>
             </div>
 
             <!-- Tombol Batal dan Simpan -->
@@ -395,12 +412,15 @@ const openModalCreate = () => {
   isEditing.value = false;
   editingId.value = null;
   borrowerForm.reset();
+  borrowerForm.clearErrors();
   showModal.value = true;
 };
 
 const openModalEdit = (borrower) => {
   isEditing.value = true;
   editingId.value = borrower.id;
+  borrowerForm.reset();
+  borrowerForm.clearErrors();
   borrowerForm.name = borrower.name;
   borrowerForm.whatsapp_number = borrower.whatsapp_number;
   borrowerForm.email = borrower.email;
@@ -416,11 +436,14 @@ const closeModal = () => {
 
 const submitBorrowerForm = () => {
   if (isEditing.value) {
-    borrowerForm.put(`/admin/peminjam/${editingId.value}`, {
-      onSuccess: () => closeModal(),
-    });
+    // PHP tidak membaca berkas dari request PUT, jadi kirim POST + _method.
+    borrowerForm
+      .transform((data) => ({ ...data, _method: 'put' }))
+      .post(`/admin/peminjam/${editingId.value}`, {
+        onSuccess: () => closeModal(),
+      });
   } else {
-    borrowerForm.post('/admin/peminjam', {
+    borrowerForm.transform((data) => data).post('/admin/peminjam', {
       onSuccess: () => closeModal(),
     });
   }

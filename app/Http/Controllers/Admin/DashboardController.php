@@ -13,9 +13,8 @@ class DashboardController extends Controller
 {
     public function index(): Response
     {
-        // 1. Barang yang sedang dipinjam (rentals active where end_date >= now)
+        // 1. Barang yang sedang dipinjam (rentals active, termasuk yang terlambat dikembalikan)
         $activeRentalsCount = Rental::where('status', 'active')
-            ->where('end_date', '>=', now())
             ->sum('quantity');
 
         // Peminjaman yang menunggu persetujuan admin
@@ -30,7 +29,7 @@ class DashboardController extends Controller
         // Breakdown gear di lapangan per kategori
         $categoriesWithRentals = Category::withCount(['products as active_rentals_count' => function ($q) {
             $q->whereHas('rentals', function ($rq) {
-                $rq->where('status', 'active')->where('end_date', '>=', now());
+                $rq->where('status', 'active');
             });
         }])->get();
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 class Extension extends Model
 {
@@ -70,6 +71,17 @@ class Extension extends Model
             return 0;
         }
 
-        return max(0, (int) $this->old_end_date->diffInDays($this->new_end_date));
+        return self::extraDays($this->old_end_date, $this->new_end_date);
+    }
+
+    /**
+     * Hari tambahan dihitung dari tanggal kalender, sama seperti biaya sewa.
+     */
+    public static function extraDays($oldEnd, $newEnd): int
+    {
+        $oldEnd = Carbon::parse($oldEnd)->startOfDay();
+        $newEnd = Carbon::parse($newEnd)->startOfDay();
+
+        return max(0, (int) round($oldEnd->diffInDays($newEnd)));
     }
 }

@@ -83,7 +83,7 @@
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between text-xs text-secondary px-2">
           <span class="font-bold uppercase tracking-wider text-on-surface">Daftar Customer Peminjam</span>
-          <span>Peminjam otomatis hilang saat tanggal selesai tercapai</span>
+          <span>Ubah status menjadi Selesai setelah alat dikembalikan</span>
         </div>
 
         <!-- Kartu List Peminjam (Pencet peminjam untuk edit, simpan, atau hapus) -->
@@ -104,6 +104,12 @@
               <div class="flex items-center gap-2">
                 <span class="font-bold text-sm text-on-surface group-hover:text-primary transition-colors">
                   {{ rental.borrower?.name }}
+                </span>
+                <span 
+                  v-if="rental.quantity > 1"
+                  class="px-1.5 py-0.5 rounded bg-surface-muted text-on-surface text-[10px] font-bold"
+                >
+                  {{ rental.quantity }} unit
                 </span>
                 <span 
                   class="px-2 py-0.5 rounded-full text-[10px] font-bold"
@@ -231,6 +237,7 @@
                   {{ b.name }} ({{ b.whatsapp_number }})
                 </option>
               </select>
+              <span v-if="addForm.errors.borrower_id" class="text-[11px] text-error">{{ addForm.errors.borrower_id }}</span>
               <p class="text-[10px] text-secondary">
                 Hanya customer yang sudah terverifikasi di menu <strong>Kelola Data Peminjam</strong> yang dapat dipilih.
               </p>
@@ -245,6 +252,7 @@
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="addForm.errors.start_date" class="text-[11px] text-error">{{ addForm.errors.start_date }}</span>
             </div>
 
             <!-- Tanggal Selesai Pinjam -->
@@ -256,6 +264,20 @@
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="addForm.errors.end_date" class="text-[11px] text-error">{{ addForm.errors.end_date }}</span>
+            </div>
+
+            <!-- Durasi Sewa -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold text-on-surface">Durasi Sewa *</label>
+              <select 
+                v-model="addForm.duration_type" 
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              >
+                <option value="24_jam">24 Jam ({{ formatCurrency(gear.price_full_day) }} / hari)</option>
+                <option value="12_jam">12 Jam ({{ formatCurrency(gear.price_half_day) }} / hari)</option>
+              </select>
+              <span v-if="addForm.errors.duration_type" class="text-[11px] text-error">{{ addForm.errors.duration_type }}</span>
             </div>
 
             <!-- Catatan Keperluan -->
@@ -267,6 +289,7 @@
                 placeholder="Contoh: Shooting di Cilandak, include memory" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="addForm.errors.notes" class="text-[11px] text-error">{{ addForm.errors.notes }}</span>
             </div>
 
             <!-- Tombol Batal dan Tambahkan -->
@@ -317,7 +340,17 @@
                 class="w-10 h-10 rounded-lg object-cover bg-surface-clean" 
               />
               <div class="flex flex-col">
-                <span class="font-bold text-xs text-on-surface">{{ selectedRental?.borrower?.name }}</span>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-xs text-on-surface">{{ selectedRental?.borrower?.name }}</span>
+                  <Link
+                    v-if="selectedRental?.borrower?.id"
+                    :href="`/admin/peminjam/${selectedRental.borrower.id}`"
+                    @click.stop
+                    class="text-[10px] text-primary font-bold hover:underline"
+                  >
+                    Lihat Profil
+                  </Link>
+                </div>
                 <span class="text-[11px] text-secondary">{{ selectedRental?.borrower?.whatsapp_number }}</span>
               </div>
             </div>
@@ -331,6 +364,7 @@
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="editForm.errors.start_date" class="text-[11px] text-error">{{ editForm.errors.start_date }}</span>
             </div>
 
             <!-- Tanggal Selesai Pinjam (Perpanjangan) -->
@@ -342,6 +376,7 @@
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-bold"
               />
+              <span v-if="editForm.errors.end_date" class="text-[11px] text-error">{{ editForm.errors.end_date }}</span>
             </div>
 
             <!-- Status -->
@@ -356,6 +391,7 @@
                 <option value="completed">Selesai (Sudah Dikembalikan)</option>
                 <option value="cancelled">Dibatalkan</option>
               </select>
+              <span v-if="editForm.errors.status" class="text-[11px] text-error">{{ editForm.errors.status }}</span>
             </div>
 
             <!-- Catatan -->
@@ -366,6 +402,7 @@
                 rows="2" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
               ></textarea>
+              <span v-if="editForm.errors.notes" class="text-[11px] text-error">{{ editForm.errors.notes }}</span>
             </div>
 
             <!-- Riwayat & Pengajuan Perpanjangan (RNM-009) -->
@@ -504,6 +541,7 @@ const addForm = useForm({
   borrower_id: '',
   start_date: '',
   end_date: '',
+  duration_type: '24_jam',
   notes: '',
 });
 
@@ -577,6 +615,7 @@ const setFilterStatus = (status) => {
 
 const openAddBorrowerModal = () => {
   addForm.reset();
+  addForm.clearErrors();
   showAddModal.value = true;
 };
 
@@ -589,10 +628,19 @@ const submitAddBorrower = () => {
   });
 };
 
+/** Server mengirim waktu UTC; isian datetime-local harus memakai WIB. */
+const toInputDateTime = (value) => {
+  if (!value) return '';
+  return new Date(value).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').substring(0, 16);
+};
+
 const openEditModal = (rental) => {
   selectedRental.value = rental;
-  editForm.start_date = rental.start_date ? rental.start_date.substring(0, 16) : '';
-  editForm.end_date = rental.end_date ? rental.end_date.substring(0, 16) : '';
+  editForm.clearErrors();
+  extForm.reset();
+  extForm.clearErrors();
+  editForm.start_date = toInputDateTime(rental.start_date);
+  editForm.end_date = toInputDateTime(rental.end_date);
   editForm.status = rental.status;
   editForm.notes = rental.notes || '';
   showEditModal.value = true;
@@ -626,14 +674,16 @@ const isExpired = (endDateStr) => {
 const statusLabel = (rental) => {
   if (rental.status === 'pending') return 'Menunggu ACC';
   if (rental.status === 'cancelled') return 'Dibatalkan';
-  if (rental.status === 'completed' || isExpired(rental.end_date)) return 'Selesai / Expired';
+  if (rental.status === 'completed') return 'Selesai';
+  if (isExpired(rental.end_date)) return 'Terlambat Kembali';
   return 'Sedang Dipinjam';
 };
 
 const statusClass = (rental) => {
   if (rental.status === 'pending') return 'bg-primary-fixed text-on-primary-fixed';
   if (rental.status === 'cancelled') return 'bg-error-container text-error';
-  if (rental.status === 'completed' || isExpired(rental.end_date)) return 'bg-surface-muted text-secondary';
+  if (rental.status === 'completed') return 'bg-surface-muted text-secondary';
+  if (isExpired(rental.end_date)) return 'bg-error-container text-error';
   return 'bg-whatsapp-cta/15 text-whatsapp-cta';
 };
 

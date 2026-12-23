@@ -57,6 +57,11 @@ class EquipmentRequest extends FormRequest
             'price_half_day.lte' => 'Harga per setengah hari tidak boleh lebih besar daripada harga per hari.',
             'images.required_without' => 'Foto peralatan wajib diunggah minimal 1 foto.',
             'images.max' => 'Jumlah foto peralatan maksimal 20.',
+            'images.*.image' => 'Berkas foto harus berupa gambar.',
+            'images.*.uploaded' => 'Foto gagal diunggah. Coba gunakan berkas yang lebih kecil.',
+            'brand.max' => 'Brand maksimal 100 karakter.',
+            'model_code.max' => 'Kode unit maksimal 100 karakter.',
+            'total_stock.min' => 'Jumlah stok minimal 1 unit.',
             'images.*.mimes' => 'Foto harus berformat .jpg, .jpeg, atau .png.',
             'images.*.max' => 'Ukuran setiap foto maksimal 5 MB.',
         ];

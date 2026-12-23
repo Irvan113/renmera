@@ -54,8 +54,12 @@ class MediaFile
 
     /**
      * Hapus berkas fisik jika nilainya menunjuk ke aset milik aplikasi.
+     *
+     * Kolom gambar bisa diisi path manual, jadi berkas hanya dihapus bila berada
+     * di folder milik data tersebut. Tanpa batas ini, slide carousel yang diisi
+     * path berkas KTP akan ikut menghapus KTP-nya.
      */
-    public static function delete(?string $value): void
+    public static function delete(?string $value, string $folder): void
     {
         $resolved = self::resolve($value);
 
@@ -65,8 +69,13 @@ class MediaFile
 
         [$disk, $path] = $resolved;
 
-        if ($path !== '') {
+        if (self::isInside($path, $folder) && ($disk === 'public' || $folder === 'borrowers')) {
             Storage::disk($disk)->delete($path);
         }
+    }
+
+    public static function isInside(string $path, string $folder): bool
+    {
+        return str_starts_with($path, $folder.'/') && ! preg_match('#(^|[/\\\\])\.\.([/\\\\]|$)#', $path);
     }
 }

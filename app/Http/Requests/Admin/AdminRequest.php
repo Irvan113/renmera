@@ -29,12 +29,11 @@ class AdminRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:50'],
-            'username' => array_filter([
-                $userId ? 'sometimes' : 'required',
-                'string',
+            'username' => [
+                'required', 'string',
                 ...ValidationRules::USERNAME,
                 Rule::unique('users', 'username')->ignore($userId),
-            ]),
+            ],
             'email' => [
                 'required', 'email', 'max:100',
                 Rule::unique('users', 'email')->ignore($userId),
@@ -51,6 +50,11 @@ class AdminRequest extends FormRequest
             ValidationRules::usernameMessage(),
             ValidationRules::passwordMessage(),
             [
+                'name.required' => 'Nama wajib diisi.',
+                'username.required' => 'Username wajib diisi.',
+                'email.required' => 'Email wajib diisi.',
+                'email.email' => 'Format email tidak valid.',
+                'password.required' => 'Password wajib diisi.',
                 'name.max' => 'Nama maksimal 50 karakter.',
                 'username.unique' => 'Username sudah dipakai, silakan pilih yang lain.',
                 'email.unique' => 'Email sudah dipakai, silakan pilih yang lain.',

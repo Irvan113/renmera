@@ -5,12 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Extension;
 use App\Models\Rental;
+use App\Services\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ExtensionController extends Controller
 {
+    public function __construct(private readonly InvoiceService $invoiceService)
+    {
+    }
+
     /**
      * Ajukan perpanjangan peminjaman.
      * SRS 6.1-j & 6.2-j: hanya untuk peminjaman berjalan, tanggal baru harus
@@ -36,16 +41,25 @@ class ExtensionController extends Controller
             return back()->with('error', 'Tanggal selesai baru harus lebih akhir daripada tanggal selesai saat ini.');
         }
 
+        if ($rental->extensions()->where('status', 'diajukan')->exists()) {
+            return back()->with('error', 'Peminjaman ini masih memiliki pengajuan perpanjangan yang belum diputuskan. Setujui atau tolak pengajuan itu terlebih dahulu.');
+        }
+
         // Batas pengajuan: paling lambat H-1 sebelum tanggal selesai lama.
+        // Setelah batas itu, hanya Superadmin yang bisa mencatatnya (SRS 6.1-j-4).
         $deadline = $oldEnd->copy()->subDay();
 
-        if (now()->greaterThan($deadline)) {
+        if (now()->greaterThan($deadline) && auth()->user()?->role !== 'superadmin') {
             return back()->with('error', 'Pengajuan perpanjangan melewati batas H-1. Perpanjangan ini ditangani manual oleh Superadmin.');
         }
 
+        if (! DB::transaction(fn () => $rental->hasStockFor($oldEnd, $newEnd))) {
+            return back()->with('error', $this->conflictMessage($rental));
+        }
+
         // Biaya tambahan dihitung otomatis dari jumlah hari tambahan.
-        $additionalDays = max(0, (int) $oldEnd->diffInDays($newEnd));
-        $dailyRate = (float) $rental->rental_fee;
+        $additionalDays = Extension::extraDays($oldEnd, $newEnd);
+        $dailyRate = Rental::dailyFee($rental->product, $rental->duration_type, (int) $rental->quantity);
         $extensionFee = $additionalDays * $dailyRate;
 
         Extension::create([
@@ -71,19 +85,83 @@ class ExtensionController extends Controller
             return back()->with('error', 'Pengajuan ini sudah diproses sebelumnya.');
         }
 
-        DB::transaction(function () use ($extension) {
+        [$error, $billing] = DB::transaction(function () use ($extension) {
+            $rental = Rental::whereKey($extension->rental_id)->lockForUpdate()->firstOrFail();
+            $extension = Extension::whereKey($extension->id)->lockForUpdate()->firstOrFail();
+
+            if ($extension->status !== 'diajukan') {
+                return ['Pengajuan ini sudah diproses sebelumnya.', null];
+            }
+
+            if ($rental->status !== 'active') {
+                return ['Peminjaman ini sudah tidak berjalan, jadi perpanjangannya tidak bisa disetujui.', null];
+            }
+
+            // Hari dan biaya pengajuan dihitung dari tanggal selesai lama.
+            if ($rental->end_date->format('Y-m-d H:i') !== $extension->old_end_date->format('Y-m-d H:i')) {
+                return ['Tanggal selesai peminjaman sudah berubah sejak pengajuan ini dibuat. Tolak pengajuan ini, lalu ajukan ulang.', null];
+            }
+
+            if (! $rental->hasStockFor($extension->old_end_date, $extension->new_end_date)) {
+                return [$this->conflictMessage($rental), null];
+            }
+
             $extension->update([
                 'status' => 'disetujui',
                 'approved_by' => auth()->id(),
                 'decided_at' => now(),
             ]);
 
-            $extension->rental->update([
+            $rental->update([
                 'end_date' => $extension->new_end_date,
+                'rental_fee' => (float) $rental->rental_fee + (float) $extension->extension_fee,
             ]);
+
+            return [null, $this->billExtension($rental, $extension)];
         });
 
-        return back()->with('success', "Perpanjangan disetujui. Tanggal selesai diperbarui menjadi {$extension->new_end_date->format('d-m-Y H:i')}.");
+        if ($error) {
+            return back()->with('error', $error);
+        }
+
+        return back()->with('success', "Perpanjangan disetujui. Tanggal selesai diperbarui menjadi {$extension->new_end_date->format('d-m-Y H:i')}.{$billing}");
+    }
+
+    /**
+     * Masukkan biaya perpanjangan ke invoice booking, lalu kembalikan
+     * keterangannya untuk pesan ke admin.
+     */
+    private function billExtension(Rental $rental, Extension $extension): string
+    {
+        $fee = (float) $extension->extension_fee;
+
+        if ($fee <= 0) {
+            return '';
+        }
+
+        $amount = 'Rp'.number_format($fee, 0, ',', '.');
+        $invoice = $this->invoiceService->findForRental($rental);
+
+        if (! $invoice) {
+            return " Booking ini belum punya invoice, jadi biaya tambahan {$amount} belum ditagih. Buat invoice-nya di menu Invoice.";
+        }
+
+        $quantity = max(1, (int) $rental->quantity);
+
+        $this->invoiceService->addLine($invoice, [
+            'name' => 'Perpanjangan '.($rental->product->name ?? 'Alat Rental'),
+            'duration' => "+{$extension->additional_days} Hari",
+            'price' => round($fee / $quantity, 2),
+            'qty' => $quantity,
+            'subtotal' => $fee,
+        ]);
+
+        return " Biaya tambahan {$amount} sudah masuk ke invoice {$invoice->invoice_number}.";
+    }
+
+    private function conflictMessage(Rental $rental): string
+    {
+        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan.";
     }
 
     /**

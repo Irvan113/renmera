@@ -35,9 +35,9 @@
           </div>
         </div>
 
-        <!-- Form Tambah Slide Carousel Baru (Jika kuota < 10) -->
-        <div v-if="carousels.length < 10" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 flex flex-col gap-4">
-          <h3 class="text-xs font-bold text-on-surface uppercase tracking-wider">Tambah Slide Carousel Baru</h3>
+        <!-- Form Tambah Slide Carousel Baru (Jika kuota < 10) / Ubah Slide -->
+        <div v-if="carousels.length < 10 || editingSlide" ref="carouselFormEl" class="p-4 rounded-xl bg-surface-muted border border-border-subtle/60 flex flex-col gap-4">
+          <h3 class="text-xs font-bold text-on-surface uppercase tracking-wider">{{ editingSlide ? 'Ubah Slide Carousel' : 'Tambah Slide Carousel Baru' }}</h3>
           
           <form @submit.prevent="submitCarousel" class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="flex flex-col gap-1 md:col-span-2">
@@ -49,6 +49,7 @@
                 placeholder="Contoh: Promo Spesial Weekend: Sony FX3 Cinema Line" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="carouselForm.errors.title" class="text-[11px] text-error">{{ carouselForm.errors.title }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -59,6 +60,7 @@
                 placeholder="Contoh: Promo Spesial Weekend, New Arrival" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="carouselForm.errors.badge_text" class="text-[11px] text-error">{{ carouselForm.errors.badge_text }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -69,6 +71,7 @@
                 placeholder="/katalog?kategori=kamera" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="carouselForm.errors.target_url" class="text-[11px] text-error">{{ carouselForm.errors.target_url }}</span>
             </div>
 
             <div class="flex flex-col gap-1 md:col-span-2">
@@ -79,11 +82,27 @@
                 placeholder="Diskon sewa 25% akhir pekan termasuk top handle XLR..." 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="carouselForm.errors.subtitle" class="text-[11px] text-error">{{ carouselForm.errors.subtitle }}</span>
+            </div>
+
+            <div v-if="editingSlide" class="flex flex-col gap-1 md:col-span-2">
+              <label class="text-[11px] font-semibold text-secondary">Urutan Tampil *</label>
+              <input 
+                v-model.number="carouselForm.sort_order" 
+                type="number" 
+                min="1"
+                max="999"
+                step="1"
+                required 
+                class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
+              />
+              <span v-if="carouselForm.errors.sort_order" class="text-[11px] text-error">{{ carouselForm.errors.sort_order }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5 md:col-span-2">
-              <label class="text-[11px] font-semibold text-secondary">Foto Slide Carousel (File / Storage) *</label>
+              <label class="text-[11px] font-semibold text-secondary">{{ editingSlide ? 'Ganti Foto Slide (kosongkan bila tidak diganti)' : 'Foto Slide Carousel (File / Storage) *' }}</label>
               <input 
+                :key="carouselFileKey"
                 type="file" 
                 accept="image/*"
                 @change="e => carouselForm.image = e.target.files[0]"
@@ -95,14 +114,25 @@
                 placeholder="Atau path/URL gambar (misal: /storage/carousels/slide.jpg)" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="carouselForm.errors.image" class="text-[11px] text-error">{{ carouselForm.errors.image }}</span>
+              <span v-if="carouselForm.errors.image_url" class="text-[11px] text-error">{{ carouselForm.errors.image_url }}</span>
             </div>
 
-            <div class="md:col-span-2 flex justify-end pt-1">
+            <div class="md:col-span-2 flex justify-end gap-2 pt-1">
+              <button 
+              v-if="editingSlide"
+              type="button" 
+              @click="cancelEditCarousel"
+              class="px-5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold transition-all"
+            >
+              Batal
+            </button>
               <button 
                 type="submit"
+                :disabled="carouselForm.processing"
                 class="px-5 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all shadow-xs"
               >
-                + Simpan Slide Carousel
+                {{ editingSlide ? 'Simpan Perubahan' : '+ Simpan Slide Carousel' }}
               </button>
             </div>
           </form>
@@ -111,14 +141,14 @@
         <!-- Daftar Slide Carousel (Fitur Tarik Foto Secara Spesifik) -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div 
-            v-for="(slide, idx) in carousels" 
+            v-for="slide in carousels" 
             :key="slide.id"
             class="rounded-xl bg-surface-clean border border-border-subtle/60 overflow-hidden shadow-xs flex flex-col justify-between"
           >
             <div class="relative w-full h-36 bg-surface-muted overflow-hidden">
               <img :src="slide.image_path" :alt="slide.title" class="w-full h-full object-cover" />
               <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-on-surface/80 text-surface-clean text-[10px] font-bold">
-                Slide #{{ idx + 1 }}
+                Slide #{{ slide.sort_order }}
               </span>
               <span 
                 v-if="!slide.is_active" 
@@ -146,14 +176,24 @@
                   <span>{{ slide.is_active ? 'Tarik dari Carousel' : 'Tampilkan Kembali' }}</span>
                 </button>
 
-                <button 
-                  type="button"
-                  @click="deleteCarousel(slide)"
-                  class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
-                  title="Hapus Slide"
-                >
-                  <span class="material-symbols-outlined text-[18px]">delete</span>
-                </button>
+                <div class="flex items-center gap-1">
+                  <button 
+                    type="button"
+                    @click="editCarousel(slide)"
+                    class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
+                    title="Ubah Slide"
+                  >
+                    <span class="material-symbols-outlined text-[18px]">edit</span>
+                  </button>
+                  <button 
+                    type="button"
+                    @click="deleteCarousel(slide)"
+                    class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
+                    title="Hapus Slide"
+                  >
+                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -211,6 +251,7 @@
                 placeholder="Atau path/URL banner (misal: /storage/banners/banner.jpg)" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="bannerForm.errors.image" class="text-[11px] text-error">{{ bannerForm.errors.image }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -221,6 +262,7 @@
                 placeholder="Syarat & Ketentuan Sewa Cepat: Cukup KTP/KTM Asli" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="bannerForm.errors.title" class="text-[11px] text-error">{{ bannerForm.errors.title }}</span>
             </div>
 
             <div class="flex justify-end pt-1">
@@ -276,6 +318,7 @@
                 placeholder="Atau path/URL logo (misal: /storage/brand/logo.svg)" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="logoError" class="text-[11px] text-error">{{ logoError }}</span>
             </div>
 
             <button 
@@ -303,7 +346,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import ConfirmationModal from '@/Components/ConfirmationModal.vue';
@@ -329,13 +372,53 @@ const carouselForm = useForm({
   subtitle: '',
   badge_text: 'Promo Spesial Weekend',
   target_url: '/katalog',
+  sort_order: null,
   image: null,
   image_url: '',
 });
 
+const editingSlide = ref(null);
+const carouselFormEl = ref(null);
+// Input file dibuat ulang agar nama berkas lama tidak tertinggal.
+const carouselFileKey = ref(0);
+
+const resetCarouselForm = () => {
+  editingSlide.value = null;
+  carouselFileKey.value++;
+  carouselForm.reset();
+  carouselForm.clearErrors();
+};
+
+const cancelEditCarousel = resetCarouselForm;
+
+const editCarousel = async (slide) => {
+  resetCarouselForm();
+  editingSlide.value = slide;
+  Object.assign(carouselForm, {
+    title: slide.title,
+    subtitle: slide.subtitle || '',
+    badge_text: slide.badge_text || '',
+    target_url: slide.target_url || '',
+    sort_order: slide.sort_order,
+  });
+  await nextTick();
+  carouselFormEl.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
 const submitCarousel = () => {
-  carouselForm.post('/admin/media/carousel', {
-    onSuccess: () => carouselForm.reset(),
+  if (editingSlide.value) {
+    // PHP tidak membaca berkas dari request PUT, jadi kirim POST + _method.
+    carouselForm
+      .transform((data) => ({ ...data, _method: 'put' }))
+      .post(`/admin/media/carousel/${editingSlide.value.id}`, {
+        preserveScroll: true,
+        onSuccess: resetCarouselForm,
+      });
+    return;
+  }
+
+  carouselForm.transform((data) => data).post('/admin/media/carousel', {
+    onSuccess: resetCarouselForm,
   });
 };
 
@@ -345,7 +428,9 @@ const toggleCarousel = (slide) => {
 
 const deleteCarousel = (slide) => {
   if (confirm(`Hapus slide carousel '${slide.title}'?`)) {
-    router.delete(`/admin/media/carousel/${slide.id}`);
+    router.delete(`/admin/media/carousel/${slide.id}`, {
+      onSuccess: () => editingSlide.value?.id === slide.id && cancelEditCarousel(),
+    });
   }
 };
 
@@ -365,6 +450,7 @@ const openBannerModal = () => {
 const newLogoUrl = ref('');
 const newLogoFile = ref(null);
 const showLogoModal = ref(false);
+const logoError = ref('');
 
 const handleLogoFileSelect = (e) => {
   if (e.target.files && e.target.files[0]) {
@@ -382,6 +468,7 @@ const openLogoConfirmation = () => {
 
 const confirmLogoChange = () => {
   showLogoModal.value = false;
+  logoError.value = '';
   const payload = new FormData();
   if (newLogoFile.value) {
     payload.append('logo', newLogoFile.value);
@@ -394,6 +481,9 @@ const confirmLogoChange = () => {
     onSuccess: () => {
       newLogoUrl.value = '';
       newLogoFile.value = null;
+    },
+    onError: (errors) => {
+      logoError.value = errors.logo || errors.logo_url || '';
     },
   });
 };

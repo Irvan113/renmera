@@ -126,6 +126,14 @@ class GearCatalogController extends Controller
         return redirect()->route('admin.catalog.index')->with('success', 'Peralatan berhasil ditambahkan ke katalog.');
     }
 
+    /**
+     * Admin tidak punya halaman detail alat, jadi arahkan ke form edit.
+     */
+    public function show(Product $product): RedirectResponse
+    {
+        return redirect()->route('admin.catalog.edit', $product);
+    }
+
     public function edit(Product $product): Response
     {
         $product->load(['category', 'images']);
@@ -210,7 +218,7 @@ class GearCatalogController extends Controller
         $product->load('images');
 
         foreach ($product->images as $image) {
-            MediaFile::delete($image->image_path);
+            MediaFile::delete($image->image_path, 'products');
         }
 
         $product->delete();
@@ -224,7 +232,7 @@ class GearCatalogController extends Controller
         $imagePath = $image->image_path;
         $image->delete();
 
-        MediaFile::delete($imagePath);
+        MediaFile::delete($imagePath, 'products');
 
         // Ensure at least one image is primary if available
         $remaining = ProductImage::where('product_id', $productId)->get();

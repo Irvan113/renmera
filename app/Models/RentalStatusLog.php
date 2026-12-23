@@ -18,6 +18,8 @@ class RentalStatusLog extends Model
         'changed_by',
     ];
 
+    protected $appends = ['status_label'];
+
     public function rental(): BelongsTo
     {
         return $this->belongsTo(Rental::class);
@@ -40,6 +42,7 @@ class RentalStatusLog extends Model
             'active' => 'Disewa',
             'completed' => 'Selesai',
             'cancelled' => 'Batal',
+            'replaced' => 'Diganti Alat Lain',
             default => ucfirst((string) $this->status),
         };
     }

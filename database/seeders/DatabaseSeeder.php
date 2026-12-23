@@ -25,6 +25,15 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        // Seeder ini mengosongkan beberapa tabel dan mengembalikan password bawaan,
+        // jadi hanya berjalan pada database yang masih kosong.
+        if (User::exists() || Product::exists() || Borrower::exists() || Rental::exists() || Invoice::exists()) {
+            $this->command?->warn('Database sudah berisi data, jadi data awal tidak diisi ulang.');
+            $this->command?->warn('Untuk menghapus SEMUA data dan mulai dari awal: php artisan migrate:fresh --seed');
+
+            return;
+        }
+
         // Matikan pengecekan foreign key sementara agar TRUNCATE tidak gagal
         // pada tabel yang direferensikan (mis. borrowers <- rentals/invoices).
         Schema::disableForeignKeyConstraints();
@@ -281,6 +290,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Diskon 20% otomatis untuk seluruh paket body Sony dan lensa G-Master pada sewa Sabtu-Minggu.',
             'discount_percentage' => 20,
             'is_active' => true,
+            'valid_from' => now()->startOfDay(),
             'valid_until' => now()->addDays(30),
         ]);
 

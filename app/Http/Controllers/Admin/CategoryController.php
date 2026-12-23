@@ -54,6 +54,14 @@ class CategoryController extends Controller
     public function destroy(Category $category): RedirectResponse
     {
         $name = $category->name;
+
+        // Relasi products memakai cascade delete: kategori berisi alat tidak boleh dihapus.
+        $productCount = $category->products()->count();
+
+        if ($productCount > 0) {
+            return back()->with('error', "Kategori '{$name}' tidak dapat dihapus karena masih memiliki {$productCount} alat. Pindahkan atau hapus alatnya terlebih dahulu.");
+        }
+
         $category->delete();
 
         return back()->with('success', "Kategori '{$name}' berhasil dihapus.");

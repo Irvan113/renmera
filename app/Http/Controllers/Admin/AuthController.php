@@ -25,6 +25,12 @@ class AuthController extends Controller
      */
     private const LOCKOUT_SECONDS = 300;
 
+    /**
+     * Lama "Ingat sesi masuk" dalam menit (7 hari). Tanpa pilihan itu, sesi
+     * berakhir sesuai SESSION_LIFETIME (SRS 5.1.2).
+     */
+    private const REMEMBER_MINUTES = 7 * 24 * 60;
+
     public function showLogin(): Response|RedirectResponse
     {
         if (Auth::check()) {
@@ -48,6 +54,8 @@ class AuthController extends Controller
                 'username' => "Percobaan login telah melebihi batas. Silakan coba lagi dalam {$minutes} menit.",
             ]);
         }
+
+        Auth::guard()->setRememberDuration(self::REMEMBER_MINUTES);
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::clear($throttleKey);

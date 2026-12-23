@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -41,23 +42,34 @@ class AdminUserController extends Controller
         return back()->with('success', "Akun admin '{$validated['username']}' berhasil dibuat.");
     }
 
+    /**
+     * Superadmin boleh mengubah akun admin dan akunnya sendiri, bukan akun
+     * Superadmin lain.
+     */
     public function update(AdminRequest $request, User $user): RedirectResponse
     {
+        if ($user->role === 'superadmin' && $user->id !== $request->user()->id) {
+            return back()->with('error', 'Akun Superadmin lain tidak dapat diubah melalui fitur ini.');
+        }
+
         $validated = $request->validated();
 
         $updateData = [
             'name' => $validated['name'],
+            'username' => $validated['username'],
             'email' => $validated['email'],
         ];
 
         if (!empty($validated['password'])) {
             $updateData['password'] = Hash::make($validated['password']);
+            // "Ingat sesi masuk" yang memakai password lama tidak berlaku lagi.
+            $user->setRememberToken(Str::random(60));
         }
 
         // Role akun tidak dapat diubah menjadi superadmin melalui fitur ini.
         $user->update($updateData);
 
-        return back()->with('success', "Akun admin '{$user->username}' berhasil diperbarui.");
+        return back()->with('success', "Akun '{$user->username}' berhasil diperbarui.");
     }
 
     public function destroy(Request $request, User $user): RedirectResponse

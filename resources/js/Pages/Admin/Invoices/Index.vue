@@ -54,6 +54,7 @@
               <label class="text-xs font-semibold text-on-surface">Customer Peminjam *</label>
               <select 
                 v-model="form.borrower_id" 
+                @change="onBorrowerChange"
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               >
@@ -62,20 +63,41 @@
                   {{ b.name }} ({{ b.whatsapp_number }})
                 </option>
               </select>
+              <span v-if="form.errors.borrower_id" class="text-xs text-error">{{ form.errors.borrower_id }}</span>
             </div>
 
-            <!-- Tautkan ke Rental (Opsional) -->
+            <!-- Pilih Booking: mengisi customer, barang, harga, dan durasi -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Tautkan ke Peminjaman (Opsional)</label>
+              <label class="text-xs font-semibold text-on-surface">Booking *</label>
               <select 
                 v-model="form.rental_id" 
+                @change="fillFromBooking"
+                required
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               >
-                <option value="">-- Tanpa Tautan Rental --</option>
-                <option v-for="r in rentals" :key="r.id" :value="r.id">
-                  {{ r.borrower?.name }} — {{ r.product?.name }} ({{ r.status_label }})
+                <option value="" disabled>-- Pilih Booking --</option>
+                <option v-for="b in borrowerBookings" :key="b.rental_id" :value="b.rental_id">
+                  {{ b.borrower_name }}, {{ formatDate(b.start_date) }} — {{ b.items.map((i) => i.name).join(', ') }}{{ b.booking_code ? ` (${b.booking_code})` : '' }}
                 </option>
               </select>
+              <span v-if="borrowerBookings.length === 0" class="text-xs text-secondary">
+                {{ form.borrower_id ? 'Peminjam ini tidak punya booking yang belum ber-invoice.' : 'Tidak ada booking yang belum ber-invoice.' }}
+                Booking yang sudah di-ACC otomatis punya invoice, lihat daftar di bawah.
+              </span>
+              <span v-if="form.errors.rental_id" class="text-xs text-error">{{ form.errors.rental_id }}</span>
+            </div>
+
+            <!-- Nama Penerima Invoice -->
+            <div class="flex flex-col gap-1.5">
+              <label class="text-xs font-semibold text-on-surface">Nama Penerima *</label>
+              <input 
+                v-model="form.recipient_name" 
+                type="text" 
+                required 
+                maxlength="50"
+                class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+              />
+              <span v-if="form.errors.recipient_name" class="text-xs text-error">{{ form.errors.recipient_name }}</span>
             </div>
 
             <!-- Tanggal Invoice & Jatuh Tempo -->
@@ -88,6 +110,7 @@
                   required 
                   class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
                 />
+                <span v-if="form.errors.invoice_date" class="text-xs text-error">{{ form.errors.invoice_date }}</span>
               </div>
               <div class="flex flex-col gap-1.5">
                 <label class="text-xs font-semibold text-on-surface">Jatuh Tempo</label>
@@ -96,6 +119,7 @@
                   type="date" 
                   class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
                 />
+                <span v-if="form.errors.due_date" class="text-xs text-error">{{ form.errors.due_date }}</span>
               </div>
             </div>
 
@@ -167,17 +191,37 @@
               </div>
             </div>
 
+            <span v-if="itemError" class="text-xs text-error">{{ itemError }}</span>
+
             <!-- Discount, DP, & Payment Status -->
             <div class="grid grid-cols-2 gap-3 pt-2 border-t border-border-subtle/50">
               <div class="flex flex-col gap-1">
-                <label class="text-xs font-semibold text-secondary">Potongan / Diskon (Rp)</label>
-                <input 
-                  v-model.number="form.discount" 
-                  type="number" 
-                  @input="recalculate"
-                  placeholder="0" 
-                  class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
-                />
+                <label class="text-xs font-semibold text-secondary">Potongan / Diskon</label>
+                <div class="flex gap-2">
+                  <select 
+                    v-model="form.discount_type" 
+                    @change="recalculate"
+                    class="px-2 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+                  >
+                    <option value="nominal">Rp</option>
+                    <option value="percent">%</option>
+                  </select>
+                  <input 
+                    v-model.number="form.discount_value" 
+                    type="number" 
+                    min="0"
+                    :max="form.discount_type === 'percent' ? 100 : form.subtotal"
+                    step="any"
+                    @input="recalculate"
+                    placeholder="0" 
+                    class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
+                  />
+                </div>
+                <span v-if="selectedBooking?.promo_discount > 0" class="text-[11px] text-secondary">
+                  Promo: {{ selectedBooking.promo_label }} = {{ formatCurrency(selectedBooking.promo_discount) }}
+                </span>
+                <span v-if="form.errors.discount_value" class="text-xs text-error">{{ form.errors.discount_value }}</span>
+                <span v-if="form.errors.discount" class="text-xs text-error">{{ form.errors.discount }}</span>
               </div>
 
               <div class="flex flex-col gap-1">
@@ -185,10 +229,12 @@
                 <input 
                   v-model.number="form.down_payment" 
                   type="number" 
-                  @input="recalculate"
+                  min="0"
+                  @input="onDownPaymentInput"
                   placeholder="0" 
                   class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
                 />
+                <span v-if="form.errors.down_payment" class="text-xs text-error">{{ form.errors.down_payment }}</span>
               </div>
             </div>
 
@@ -196,12 +242,14 @@
               <label class="text-xs font-semibold text-on-surface">Status Pembayaran</label>
               <select 
                 v-model="form.payment_status" 
+                @change="onStatusChange"
                 class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
               >
                 <option value="unpaid">Belum Lunas (Unpaid)</option>
                 <option value="down_payment">Uang Muka (DP Terbayar)</option>
                 <option value="paid">Lunas (Paid)</option>
               </select>
+              <span v-if="form.errors.payment_status" class="text-xs text-error">{{ form.errors.payment_status }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -212,6 +260,7 @@
                 placeholder="Pelunasan dilakukan saat pengembalian unit..." 
                 class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle"
               ></textarea>
+              <span v-if="form.errors.notes" class="text-xs text-error">{{ form.errors.notes }}</span>
             </div>
 
             <button 
@@ -244,7 +293,7 @@
           <!-- Customer Live Preview -->
           <div class="p-4 rounded-xl bg-surface-muted flex flex-col gap-1 text-xs">
             <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Diterbitkan Kepada:</span>
-            <span class="font-bold text-sm text-on-surface">{{ selectedBorrower?.name || '[Pilih Customer]' }}</span>
+            <span class="font-bold text-sm text-on-surface">{{ form.recipient_name || selectedBorrower?.name || '[Pilih Customer]' }}</span>
             <span class="text-secondary">{{ selectedBorrower?.whatsapp_number || '+62 ...' }} • {{ selectedBorrower?.email || 'email@...' }}</span>
             <span class="text-secondary">{{ selectedBorrower?.address || 'Alamat domisili...' }}</span>
           </div>
@@ -355,7 +404,12 @@
             <tbody class="divide-y divide-border-subtle/40">
               <tr v-for="inv in invoices.data" :key="inv.id" class="hover:bg-surface-muted/50 transition-colors">
                 <td class="py-3 px-4 font-mono font-bold text-primary">{{ inv.invoice_number }}</td>
-                <td class="py-3 px-4 font-bold text-on-surface">{{ inv.borrower?.name }}</td>
+                <td class="py-3 px-4 font-bold text-on-surface">
+                  <Link v-if="inv.borrower?.id" :href="`/admin/peminjam/${inv.borrower.id}`" class="hover:text-primary transition-colors">
+                    {{ inv.borrower?.name }}
+                  </Link>
+                  <span v-else>{{ inv.borrower?.name }}</span>
+                </td>
                 <td class="py-3 px-4 text-secondary">{{ formatDate(inv.invoice_date) }}</td>
                 <td class="py-3 px-4 font-bold tabular-nums">{{ formatCurrency(inv.total_amount) }}</td>
                 <td class="py-3 px-4">
@@ -404,6 +458,22 @@
         <p v-else class="text-xs text-secondary p-8 text-center">
           Belum ada invoice yang diterbitkan. Klik tombol "Buat Invoice Baru" untuk membuat invoice sewa.
         </p>
+
+        <!-- Pagination -->
+        <div v-if="invoices.links && invoices.links.length > 3" class="p-4 border-t border-border-subtle/50 flex items-center justify-between">
+          <span class="text-xs text-secondary">Halaman {{ invoices.current_page }} dari {{ invoices.last_page }}</span>
+          <div class="flex items-center gap-1">
+            <Link 
+              v-for="(link, i) in invoices.links" 
+              :key="i"
+              :href="link.url || '#'" 
+              preserve-scroll
+              class="px-3 py-1.5 rounded-lg text-xs font-semibold"
+              :class="link.active ? 'bg-primary-container text-on-primary' : 'bg-surface-muted text-secondary hover:text-on-surface'"
+              v-html="link.label"
+            />
+          </div>
+        </div>
       </section>
     </div>
   </AdminLayout>
@@ -420,6 +490,10 @@ const props = defineProps({
   borrowers: Array,
   products: Array,
   rentals: {
+    type: Array,
+    default: () => [],
+  },
+  bookings: {
     type: Array,
     default: () => [],
   },
@@ -449,31 +523,54 @@ const formatDate = (value) => {
   return `${day}-${month}-${d.getFullYear()}`;
 };
 
+/** Tanggal lokal untuk input date; toISOString memakai UTC dan bisa mundur sehari. */
+const inputDate = (daysAhead = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + daysAhead);
+  return d.toLocaleDateString('sv-SE');
+};
+
 const form = useForm({
   borrower_id: '',
   rental_id: '',
-  invoice_date: new Date().toISOString().substring(0, 10),
-  due_date: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10),
+  recipient_name: '',
+  invoice_date: inputDate(),
+  due_date: inputDate(2),
   items: [
-    { name: 'Sony Alpha A7 IV (Body Only)', duration: '24 Jam', price: 350000, qty: 1, subtotal: 350000 },
+    { name: '', duration: '24 Jam', price: 0, qty: 1, subtotal: 0 },
   ],
-  subtotal: 350000,
+  subtotal: 0,
+  discount_type: 'nominal',
+  discount_value: 0,
   discount: 0,
-  total_amount: 350000,
+  total_amount: 0,
   down_payment: 0,
-  balance_due: 350000,
-  payment_status: 'paid',
+  balance_due: 0,
+  payment_status: 'unpaid',
   notes: '',
+});
+
+// Kesalahan baris barang dikirim per baris, misalnya "items.0.name".
+const itemError = computed(() => {
+  const key = Object.keys(form.errors).find((k) => k.startsWith('items'));
+  return key ? form.errors[key] : '';
 });
 
 const selectedBorrower = computed(() => {
   return props.borrowers?.find(b => b.id === form.borrower_id) || null;
 });
 
+/** Booking tanpa invoice milik peminjam terpilih, atau semuanya bila belum memilih. */
+const borrowerBookings = computed(() => {
+  return form.borrower_id ? props.bookings.filter((b) => b.borrower_id === form.borrower_id) : props.bookings;
+});
+
+const selectedBooking = computed(() => props.bookings.find((b) => b.rental_id === form.rental_id) || null);
+
 const waUrl = computed(() => {
   const cleanNumber = (selectedBorrower.value?.whatsapp_number || '').replace(/\D/g, '');
   let text = `*Invoice ${shop.value.name || 'CinemaGear'}*\n`;
-  text += `Kepada: ${selectedBorrower.value?.name || '-'}\n`;
+  text += `Kepada: ${form.recipient_name || selectedBorrower.value?.name || '-'}\n`;
   text += `Tanggal: ${form.invoice_date || '-'}\n\n`;
   form.items.forEach((item, i) => {
     text += `${i + 1}. ${item.name || 'Alat'} (${item.duration || '24 Jam'}) x${item.qty || 1} = ${formatCurrency((item.price || 0) * (item.qty || 1))}\n`;
@@ -499,6 +596,40 @@ const removeItemRow = (idx) => {
   recalculate();
 };
 
+/** Peminjam diganti: isian booking lama dikosongkan, booking satu-satunya langsung terpilih. */
+const onBorrowerChange = () => {
+  form.recipient_name = selectedBorrower.value?.name || '';
+  form.rental_id = borrowerBookings.value.length === 1 ? borrowerBookings.value[0].rental_id : '';
+  if (form.rental_id) return fillFromBooking();
+
+  form.items = [{ name: '', duration: '24 Jam', price: 0, qty: 1, subtotal: 0 }];
+  form.discount_type = 'nominal';
+  form.discount_value = 0;
+  recalculate();
+};
+
+const fillFromBooking = () => {
+  const booking = selectedBooking.value;
+  if (!booking) return;
+
+  if (form.borrower_id !== booking.borrower_id || !form.recipient_name) form.recipient_name = booking.borrower_name;
+  form.borrower_id = booking.borrower_id;
+  form.items = booking.items.map((item) => ({ ...item }));
+  form.discount_type = 'nominal';
+  form.discount_value = booking.promo_discount;
+  recalculate();
+};
+
+const onDownPaymentInput = () => {
+  if (Number(form.down_payment) > 0 && form.payment_status === 'unpaid') form.payment_status = 'down_payment';
+  recalculate();
+};
+
+const onStatusChange = () => {
+  if (form.payment_status === 'unpaid') form.down_payment = 0;
+  recalculate();
+};
+
 const recalculate = () => {
   let sub = 0;
   form.items.forEach(item => {
@@ -506,8 +637,12 @@ const recalculate = () => {
     sub += item.subtotal;
   });
   form.subtotal = sub;
-  form.total_amount = Math.max(0, sub - (Number(form.discount) || 0));
-  form.balance_due = Math.max(0, form.total_amount - (Number(form.down_payment) || 0));
+  const value = Number(form.discount_value) || 0;
+  form.discount = form.discount_type === 'percent' ? Math.min(sub, Math.round((sub * value) / 100)) : value;
+  form.total_amount = Math.max(0, sub - form.discount);
+  form.balance_due = form.payment_status === 'paid'
+    ? 0
+    : Math.max(0, form.total_amount - (Number(form.down_payment) || 0));
 };
 
 const submitInvoice = () => {
@@ -515,6 +650,7 @@ const submitInvoice = () => {
   form.post('/admin/invoice', {
     onSuccess: () => {
       showCreateForm.value = false;
+      form.reset();
     },
   });
 };

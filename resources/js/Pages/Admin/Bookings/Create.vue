@@ -196,7 +196,7 @@
 
               <div class="flex flex-wrap items-center gap-3 text-[11px]">
                 <span v-if="item.product_id" class="text-secondary">
-                  Harga satuan: <strong class="text-on-surface">{{ formatCurrency(unitPrice(item)) }}</strong>
+                  Harga satuan: <strong class="text-on-surface">{{ formatCurrency(unitPrice(item)) }}</strong> × {{ totalDays }} hari
                 </span>
                 <span v-if="item.product_id && availableFor(item) !== null" :class="availableFor(item) > 0 ? 'text-whatsapp-cta font-bold' : 'text-error font-bold'">
                   Sisa stok: {{ availableFor(item) }} unit
@@ -252,7 +252,7 @@ import { Link, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
 
-const { formatCurrency } = useCart();
+const { formatCurrency, rentalDays } = useCart();
 
 const props = defineProps({
   borrowers_list: Array,
@@ -314,7 +314,10 @@ const unitPrice = (item) => {
   return Number(form.duration_type === '12_jam' ? product.price_half_day : product.price_full_day) || 0;
 };
 
-const lineTotal = (item) => unitPrice(item) * (Number(item.qty) || 0);
+/** Jumlah hari sewa, sama dengan hitungan di server dan keranjang. */
+const totalDays = computed(() => rentalDays(form.start_date.substring(0, 10), form.end_date.substring(0, 10)));
+
+const lineTotal = (item) => unitPrice(item) * (Number(item.qty) || 0) * totalDays.value;
 
 const grandTotal = computed(() => form.items.reduce((sum, item) => sum + lineTotal(item), 0));
 

@@ -14,10 +14,12 @@ use App\Services\InvoiceService;
 use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,13 +39,23 @@ class BookingController extends Controller
      */
     public function index(Request $request): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        $request->validate([
+            'search' => ValidationRules::SEARCH,
+            'booking' => ValidationRules::SEARCH,
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'search.max' => 'Kata kunci pencarian maksimal 50 karakter.',
+            'booking.max' => 'Kata kunci pencarian maksimal 50 karakter.',
+            'date.date_format' => 'Tanggal pencarian tidak valid.',
+        ]);
 
         $search = $request->query('search');
+        $bookingSearch = trim((string) $request->query('booking'));
+        $date = $request->query('date');
 
         $query = Product::with(['category', 'primaryImage'])
             ->withCount(['rentals as active_borrowers_count' => function ($q) {
-                $q->where('status', 'active')->where('end_date', '>=', now());
+                $q->where('status', 'active');
             }])
             ->withCount(['rentals as pending_borrowers_count' => function ($q) {
                 $q->where('status', 'pending');
@@ -87,10 +99,71 @@ class BookingController extends Controller
         return Inertia::render('Admin/Bookings/Index', [
             'products' => $products,
             'pending_groups' => $pendingGroups,
+            'booking_results' => $bookingSearch !== '' || $date
+                ? $this->searchBookings($bookingSearch, $date)
+                : null,
             'filters' => [
                 'search' => $search,
+                'booking' => $bookingSearch,
+                'date' => $date,
             ],
         ]);
+    }
+
+    /**
+     * Cari booking berdasarkan ID, nama peminjam, atau tanggal (SRS 4.1.2).
+     * Tanggal cocok bila berada di dalam masa sewa. Satu booking tampil satu kali
+     * walau berisi beberapa alat.
+     */
+    private function searchBookings(string $keyword, ?string $date): LengthAwarePaginator
+    {
+        $matches = Rental::query()
+            ->when($keyword !== '', fn ($q) => $q->where(function ($q) use ($keyword) {
+                $q->where('booking_code', 'like', "%{$keyword}%")
+                    ->orWhereHas('borrower', fn ($borrower) => $borrower->where('name', 'like', "%{$keyword}%"));
+
+                // Peminjaman lama tanpa kode booking dicari dengan nomor ID-nya.
+                if (preg_match('/^#?(\d{1,18})$/', $keyword, $id)) {
+                    $q->orWhere(fn ($single) => $single->whereNull('booking_code')->whereKey((int) $id[1]));
+                }
+            }))
+            ->when($date, fn ($q) => $q
+                ->whereDate('start_date', '<=', $date)
+                ->whereDate('end_date', '>=', $date));
+
+        $page = Rental::whereIn('id', (clone $matches)->whereNotNull('booking_code')->groupBy('booking_code')->selectRaw('MIN(id)'))
+            ->orWhereIn('id', (clone $matches)->whereNull('booking_code')->select('id'))
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'booking_page')
+            ->withQueryString();
+
+        $rentals = Rental::with(['borrower', 'product'])
+            ->whereIn('id', $page->pluck('id'))
+            ->orWhereIn('booking_code', $page->pluck('booking_code')->filter())
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (Rental $rental) => $rental->booking_code ?? '#'.$rental->id);
+
+        return $page->through(function (Rental $rental) use ($rentals) {
+            $key = $rental->booking_code ?? '#'.$rental->id;
+            $items = $rentals[$key];
+
+            return [
+                'id' => $key,
+                'booking_code' => $rental->booking_code,
+                'product_id' => $rental->product_id,
+                'borrower_name' => $items->first()->borrower->name ?? '-',
+                'whatsapp_number' => $items->first()->borrower->whatsapp_number ?? '-',
+                'start_date' => $items->min('start_date'),
+                'end_date' => $items->max('end_date'),
+                'statuses' => $items->pluck('status_label')->unique()->values(),
+                'products' => $items->map(fn (Rental $item) => [
+                    'name' => $item->product->name ?? '-',
+                    'quantity' => (int) $item->quantity,
+                ])->values(),
+            ];
+        });
     }
 
     /**
@@ -126,9 +199,7 @@ class BookingController extends Controller
         $start = Carbon::parse($validated['start_date']);
         $end = Carbon::parse($validated['end_date']);
 
-        $booked = Rental::whereIn('status', ['pending', 'active'])
-            ->where('start_date', '<', $end)
-            ->where('end_date', '>', $start)
+        $booked = Rental::occupying($start, $end)
             ->selectRaw('product_id, SUM(quantity) as booked_units')
             ->groupBy('product_id')
             ->pluck('booked_units', 'product_id');
@@ -166,9 +237,7 @@ class BookingController extends Controller
 
         // Stok terpakai pada rentang tanggal yang diminta (pending ikut mengunci stok).
         $booked = Rental::whereIn('product_id', $items->pluck('product_id'))
-            ->whereIn('status', ['pending', 'active'])
-            ->where('start_date', '<', $end)
-            ->where('end_date', '>', $start)
+            ->occupying($start, $end)
             ->selectRaw('product_id, SUM(quantity) as booked_units')
             ->groupBy('product_id')
             ->pluck('booked_units', 'product_id');
@@ -203,9 +272,7 @@ class BookingController extends Controller
 
             foreach ($items as $item) {
                 $product = $products->get($item['product_id']);
-                $unitPrice = (float) ($durationType === '12_jam'
-                    ? $product->price_half_day
-                    : $product->price_full_day);
+                $dailyFee = Rental::dailyFee($product, $durationType, (int) $item['qty']);
 
                 $rental = Rental::create([
                     'product_id' => $product->id,
@@ -214,7 +281,7 @@ class BookingController extends Controller
                     'end_date' => $end,
                     'duration_type' => $durationType,
                     'quantity' => (int) $item['qty'],
-                    'rental_fee' => $unitPrice * (int) $item['qty'],
+                    'rental_fee' => $dailyFee * Rental::rentalDays($start, $end),
                     'status' => 'pending',
                     'booking_code' => $bookingCode,
                     'created_by' => auth()->id(),
@@ -243,7 +310,7 @@ class BookingController extends Controller
         abort_if($rentals->isEmpty(), 404);
 
         $first = $rentals->first();
-        $invoice = Invoice::where('booking_code', $code)->first();
+        $invoice = $this->invoiceService->findForRental($first);
 
         $hasPending = $rentals->contains(fn ($rental) => $rental->status === 'pending');
         $allCancelled = $rentals->every(fn ($rental) => $rental->status === 'cancelled');
@@ -255,6 +322,9 @@ class BookingController extends Controller
             'invoice' => $invoice,
             'has_pending' => $hasPending,
             'is_cancelled' => $allCancelled,
+            'products_list' => Product::where('is_available', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'price_full_day', 'price_half_day', 'total_stock']),
             'totals' => [
                 'total_units' => (int) $rentals->sum('quantity'),
                 'subtotal' => (float) $rentals->sum(fn ($rental) => (float) $rental->rental_fee),
@@ -283,17 +353,32 @@ class BookingController extends Controller
         }
 
         $invoice = DB::transaction(function () use ($rentals, $code) {
-            foreach ($rentals as $rental) {
-                if ($rental->status !== 'pending') {
-                    continue;
-                }
+            // Baca ulang dengan kunci agar klik ACC ganda tidak menagih dua kali.
+            $pendingIds = Rental::where('booking_code', $code)
+                ->where('status', 'pending')
+                ->lockForUpdate()
+                ->pluck('id');
 
+            $existing = Invoice::where('booking_code', $code)->first();
+
+            foreach ($rentals->whereIn('id', $pendingIds) as $rental) {
                 $rental->update(['status' => 'active']);
                 $rental->logStatus('active', 'Booking batch disetujui (ACC)');
+
+                // Alat yang baru di-ACC setelah invoice terbit ikut ditagih.
+                if ($existing) {
+                    $existing = $this->invoiceService->addLine(
+                        $existing,
+                        $this->invoiceService->rentalLine($rental),
+                        $this->invoiceService->promoDiscount(collect([$rental]))['amount'],
+                    );
+                }
             }
 
+            // Alat yang dibatalkan sebelum ACC tidak ikut ditagih.
             $fresh = Rental::with(['borrower', 'product'])
                 ->where('booking_code', $code)
+                ->whereIn('status', ['active', 'completed'])
                 ->orderBy('id')
                 ->get();
 
@@ -302,7 +387,7 @@ class BookingController extends Controller
 
         return redirect()
             ->route('admin.invoices.show', $invoice)
-            ->with('success', "Booking {$code} berhasil di-ACC. Invoice {$invoice->invoice_number} siap dicetak.");
+            ->with('success', "Booking {$code} berhasil di-ACC. Invoice {$invoice->invoice_number} siap dicetak.".$this->promoNote($invoice));
     }
 
     /**
@@ -350,13 +435,17 @@ class BookingController extends Controller
 
         if ($filterStatus === 'active') {
             // Tampilkan peminjaman yang menunggu ACC maupun yang sedang berjalan.
-            $rentalsQuery->whereIn('status', ['pending', 'active'])->where('end_date', '>=', now());
+            // Alat yang terlambat dikembalikan tetap tampil sampai ditandai selesai.
+            $rentalsQuery->where(function ($q) {
+                $q->where('status', 'active')
+                    ->orWhere(function ($pending) {
+                        $pending->where('status', 'pending')->where('end_date', '>=', now());
+                    });
+            });
         } elseif ($filterStatus === 'pending') {
             $rentalsQuery->where('status', 'pending');
         } elseif ($filterStatus === 'completed') {
-            $rentalsQuery->where(function ($q) {
-                $q->where('status', 'completed')->orWhere('end_date', '<', now());
-            });
+            $rentalsQuery->where('status', 'completed');
         }
 
         if ($search) {
@@ -403,9 +492,7 @@ class BookingController extends Controller
         // Cek ketersediaan stok pada rentang tanggal yang diminta
         // (menghitung peminjaman yang masih menunggu ACC maupun yang sudah aktif).
         $booked = (int) Rental::where('product_id', $product->id)
-            ->whereIn('status', ['pending', 'active'])
-            ->where('start_date', '<', $validated['end_date'])
-            ->where('end_date', '>', $validated['start_date'])
+            ->occupying(Carbon::parse($validated['start_date']), Carbon::parse($validated['end_date']))
             ->sum('quantity');
 
         if ($booked >= $product->total_stock) {
@@ -420,8 +507,10 @@ class BookingController extends Controller
                 'end_date' => $validated['end_date'],
                 'duration_type' => $validated['duration_type'] ?? '24_jam',
                 'quantity' => 1,
-                'rental_fee' => $product->price_full_day,
+                'rental_fee' => Rental::dailyFee($product, $validated['duration_type'] ?? '24_jam', 1)
+                    * Rental::rentalDays($validated['start_date'], $validated['end_date']),
                 'status' => 'pending',
+                'booking_code' => $this->generateBookingCode(),
                 'created_by' => auth()->id(),
                 'notes' => $validated['notes'] ?? '',
             ]);
@@ -440,15 +529,199 @@ class BookingController extends Controller
     {
         $validated = $request->validated();
 
-        $statusChanged = $rental->status !== $validated['status'];
+        $approved = $rental->wasApproved();
 
-        $rental->update($validated);
+        if ($approved && $validated['status'] === 'pending') {
+            throw ValidationException::withMessages([
+                'status' => 'Booking yang sudah di-ACC tidak bisa dikembalikan ke Menunggu ACC.',
+            ]);
+        }
 
-        if ($statusChanged) {
-            $rental->logStatus($validated['status'], 'Perubahan status oleh admin');
+        // Status Aktif untuk booking yang belum di-ACC harus lewat ACC, supaya
+        // invoice ikut terbit.
+        $needsApproval = ! $approved && $validated['status'] === 'active';
+
+        if ($needsApproval) {
+            $validated['status'] = 'pending';
+        }
+
+        DB::transaction(function () use ($rental, $validated, $approved) {
+            $this->ensureScheduleAvailable($rental, $validated);
+
+            $oldDays = Rental::rentalDays($rental->start_date, $rental->end_date);
+            $newDays = Rental::rentalDays($validated['start_date'], $validated['end_date']);
+            $dailyFee = Rental::dailyFee($rental->product, $rental->duration_type, (int) $rental->quantity);
+
+            if (! $approved && $newDays !== $oldDays) {
+                // Booking yang belum di-ACC belum punya invoice, jadi biayanya
+                // mengikuti jumlah hari yang baru.
+                $validated['rental_fee'] = $dailyFee * $newDays;
+            } elseif ($approved && $validated['status'] === 'active') {
+                // Hari tambahan setelah ACC ditagih lewat pengajuan perpanjangan.
+                $billedDays = $dailyFee > 0 ? (int) round((float) $rental->rental_fee / $dailyFee) : 0;
+
+                if ($newDays > max($oldDays, $billedDays)) {
+                    throw ValidationException::withMessages([
+                        'end_date' => 'Untuk menambah hari sewa, isi "Ajukan Tanggal Selesai Baru" lalu setujui, supaya biaya tambahannya masuk ke invoice.',
+                    ]);
+                }
+            }
+
+            $statusChanged = $rental->status !== $validated['status'];
+
+            $rental->update($validated);
+
+            if ($statusChanged) {
+                $rental->logStatus($validated['status'], 'Perubahan status oleh admin');
+            }
+        });
+
+        if ($needsApproval) {
+            return $this->approve($rental);
         }
 
         return back()->with('success', 'Jadwal peminjaman berhasil diperbarui.');
+    }
+
+    /**
+     * Ganti alat pada booking yang belum selesai (SRS 4.3.18). Jumlah dan jadwalnya
+     * tetap, biayanya mengikuti harga alat baru.
+     */
+    public function changeGear(Request $request, Rental $rental): RedirectResponse
+    {
+        $validated = $request->validate([
+            'product_id' => ['required', 'integer', Rule::exists('products', 'id')->where('is_available', true)],
+        ], [
+            'product_id.required' => 'Pilih alat penggantinya.',
+            'product_id.exists' => 'Alat pengganti tidak ditemukan atau sedang nonaktif.',
+        ]);
+
+        $message = DB::transaction(function () use ($rental, $validated) {
+            $rental = Rental::whereKey($rental->id)->lockForUpdate()->firstOrFail();
+            $newProduct = Product::findOrFail($validated['product_id']);
+
+            $this->ensureGearCanChange($rental, $newProduct);
+
+            $oldProduct = $rental->product;
+            $oldFee = (float) $rental->rental_fee;
+            $newDailyFee = Rental::dailyFee($newProduct, $rental->duration_type, (int) $rental->quantity);
+            $newFee = $newDailyFee * Rental::rentalDays($rental->start_date, $rental->end_date);
+
+            // Alat lama dicatat kembali tersedia sebelum barisnya pindah ke alat baru.
+            $rental->logStatus('replaced', "Diganti dengan {$newProduct->name}");
+            $rental->update(['product_id' => $newProduct->id, 'rental_fee' => $newFee]);
+            $rental->logStatus($rental->status, "Menggantikan {$oldProduct->name}");
+
+            // Perpanjangan yang belum diputuskan ikut memakai harga alat baru.
+            $rental->extensions()->where('status', 'diajukan')->get()
+                ->each(fn ($extension) => $extension->update([
+                    'extension_fee' => $extension->additional_days * $newDailyFee,
+                ]));
+
+            return "{$oldProduct->name} diganti dengan {$newProduct->name}."
+                .$this->billGearChange($rental, $oldProduct, $newProduct, $newFee - $oldFee);
+        });
+
+        return back()->with('success', $message);
+    }
+
+    private function ensureGearCanChange(Rental $rental, Product $newProduct): void
+    {
+        $reject = fn (string $message) => throw ValidationException::withMessages(['product_id' => $message]);
+
+        if (! in_array($rental->status, ['pending', 'active'], true)) {
+            $reject('Alat pada booking yang sudah selesai atau batal tidak bisa diganti.');
+        }
+
+        if ($rental->product_id === $newProduct->id) {
+            $reject('Pilih alat yang berbeda dari alat sekarang.');
+        }
+
+        $alreadyBooked = $rental->booking_code && Rental::where('booking_code', $rental->booking_code)
+            ->where('product_id', $newProduct->id)
+            ->whereIn('status', ['pending', 'active'])
+            ->exists();
+
+        if ($alreadyBooked) {
+            $reject("{$newProduct->name} sudah ada di booking ini.");
+        }
+
+        // Untuk sewa yang sedang berjalan, alat baru hanya perlu tersedia mulai sekarang.
+        $start = $rental->status === 'active' ? $rental->start_date->max(now()) : $rental->start_date;
+        $end = $rental->end_date->max($start->copy()->addMinute());
+
+        $candidate = $rental->replicate()->forceFill(['id' => $rental->id, 'product_id' => $newProduct->id]);
+
+        if (! $candidate->hasStockFor($start, $end)) {
+            $reject("Stok {$newProduct->name} tidak mencukupi pada jadwal booking ini.");
+        }
+    }
+
+    /**
+     * Masukkan selisih harga ke invoice yang sudah menagih alat lama, lalu
+     * kembalikan keterangannya untuk pesan ke admin.
+     */
+    private function billGearChange(Rental $rental, Product $oldProduct, Product $newProduct, float $difference): string
+    {
+        // Alat yang belum di-ACC belum ditagih, walau alat lain pada booking ini sudah.
+        if ($rental->status === 'pending' && $rental->booking_code) {
+            return ' Biaya booking sudah mengikuti harga alat baru.';
+        }
+
+        $invoice = $this->invoiceService->findForRental($rental);
+
+        if (! $invoice) {
+            return ' Booking ini belum punya invoice.';
+        }
+
+        $rupiah = fn (float $amount) => 'Rp '.number_format($amount, 0, ',', '.');
+        $quantity = max(1, (int) $rental->quantity);
+
+        $overpaid = $this->invoiceService->adjustForGearChange($invoice, [
+            'name' => "Ganti alat: {$oldProduct->name} menjadi {$newProduct->name} (selisih harga)",
+            'duration' => '-',
+            'price' => round($difference / $quantity, 2),
+            'qty' => $quantity,
+            'subtotal' => $difference,
+        ]);
+
+        $message = match (true) {
+            $difference > 0 => " Tagihan invoice {$invoice->invoice_number} bertambah {$rupiah($difference)}.",
+            $difference < 0 => " Tagihan invoice {$invoice->invoice_number} berkurang {$rupiah(-$difference)}.",
+            default => " Tagihan invoice {$invoice->invoice_number} tetap sama.",
+        };
+
+        if ((float) $invoice->discount > 0) {
+            $message .= ' Diskon invoice tidak dihitung ulang, jadi periksa lagi di halaman invoice.';
+        }
+
+        return $overpaid > 0
+            ? $message." Peminjam kelebihan bayar {$rupiah($overpaid)}."
+            : $message;
+    }
+
+    /**
+     * Tolak perubahan jadwal atau status yang membuat alat terpesan melebihi stok.
+     * Jadwal yang tetap berada di dalam rentang lama tidak perlu dicek ulang.
+     */
+    private function ensureScheduleAvailable(Rental $rental, array $validated): void
+    {
+        if (! in_array($validated['status'], ['pending', 'active'], true)) {
+            return;
+        }
+
+        $start = Carbon::parse($validated['start_date']);
+        $end = Carbon::parse($validated['end_date']);
+
+        $withinOldSchedule = in_array($rental->status, ['pending', 'active'], true)
+            && $start->greaterThanOrEqualTo($rental->start_date->copy()->startOfMinute())
+            && $end->lessThanOrEqualTo($rental->end_date);
+
+        if (! $withinOldSchedule && ! $rental->hasStockFor($start, $end)) {
+            throw ValidationException::withMessages([
+                'end_date' => "Jadwal bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tersebut.",
+            ]);
+        }
     }
 
     /**
@@ -465,10 +738,14 @@ class BookingController extends Controller
             return back()->with('error', 'Peminjaman ini sudah diproses sebelumnya.');
         }
 
-        $rental->update(['status' => 'active']);
-        $rental->logStatus('active', 'Peminjaman disetujui (ACC)');
+        $invoice = DB::transaction(function () use ($rental) {
+            $rental->update(['status' => 'active']);
+            $rental->logStatus('active', 'Peminjaman disetujui (ACC)');
 
-        return back()->with('success', "Peminjaman '{$rental->borrower->name}' berhasil di-ACC dan kini aktif.");
+            return $this->invoiceService->issueForRentals(collect([$rental]));
+        });
+
+        return back()->with('success', "Peminjaman '{$rental->borrower->name}' berhasil di-ACC dan kini aktif. Invoice {$invoice->invoice_number} siap dicetak.".$this->promoNote($invoice));
     }
 
     /**
@@ -496,6 +773,15 @@ class BookingController extends Controller
      */
     public function destroyBooking(Rental $rental): RedirectResponse
     {
+        // SRS 6.1-l-1: riwayat (selesai atau batal) hanya dapat dilihat dan dicari.
+        if (in_array($rental->status, ['completed', 'cancelled'], true)) {
+            return back()->with('error', 'Riwayat peminjaman tidak dapat dihapus.');
+        }
+
+        if ($rental->status === 'active') {
+            return back()->with('error', 'Peminjaman yang sudah di-ACC tidak dapat dihapus. Ubah statusnya menjadi Selesai atau Dibatalkan.');
+        }
+
         $borrowerName = $rental->borrower->name ?? 'Peminjam';
         $rental->delete();
 
@@ -538,5 +824,15 @@ class BookingController extends Controller
         } while (Rental::where('booking_code', $code)->exists());
 
         return $code;
+    }
+
+    /**
+     * Keterangan diskon promosi pada invoice yang terbit saat ACC.
+     */
+    private function promoNote(Invoice $invoice): string
+    {
+        return $invoice->wasRecentlyCreated && (float) $invoice->discount > 0
+            ? ' Diskon promosi Rp '.number_format((float) $invoice->discount, 0, ',', '.').' sudah dipotong.'
+            : '';
     }
 }

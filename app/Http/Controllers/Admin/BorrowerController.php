@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BorrowerRequest;
 use App\Models\Borrower;
+use App\Models\Invoice;
+use App\Models\Rental;
 use App\Support\MediaFile;
 use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +32,19 @@ class BorrowerController extends Controller
 
         $search = $request->query('search');
 
-        $query = Borrower::query();
+        $query = Borrower::query()
+            ->withCount([
+                'rentals as total_rentals_count' => function ($q) {
+                    $q->where('status', '!=', 'cancelled');
+                },
+                'rentals as active_rentals_count' => function ($q) {
+                    $q->whereIn('status', ['pending', 'active']);
+                },
+                'rentals as completed_rentals_count' => function ($q) {
+                    $q->where('status', 'completed');
+                },
+                'invoices as invoices_count',
+            ]);
 
         if ($search) {
             $query->where(function ($q) use ($search) {
@@ -53,6 +67,48 @@ class BorrowerController extends Controller
                 'search' => $search,
             ],
             'total_borrowers' => Borrower::count(),
+        ]);
+    }
+
+    /**
+     * Detail Peminjam (Borrower 360): profil + peminjaman + invoice + riwayat.
+     */
+    public function show(Request $request, Borrower $borrower): Response
+    {
+        $request->validate(['search' => ValidationRules::SEARCH]);
+
+        $rentals = Rental::with(['product'])
+            ->where('borrower_id', $borrower->id)
+            ->orderByDesc('start_date')
+            ->get();
+
+        $activeRentals = $rentals
+            ->whereIn('status', ['pending', 'active'])
+            ->values();
+
+        $historyRentals = $rentals
+            ->whereIn('status', ['completed', 'cancelled'])
+            ->values();
+
+        $invoices = Invoice::with(['rental.product'])
+            ->where('borrower_id', $borrower->id)
+            ->latest()
+            ->get();
+
+        return Inertia::render('Admin/Borrowers/Show', [
+            'borrower' => $borrower,
+            'active_rentals' => $activeRentals,
+            'history_rentals' => $historyRentals,
+            'invoices' => $invoices,
+            'summary' => [
+                'total_rentals' => $rentals->where('status', '!=', 'cancelled')->count(),
+                'active_rentals' => $activeRentals->count(),
+                'completed_rentals' => $rentals->where('status', 'completed')->count(),
+                'cancelled_rentals' => $rentals->where('status', 'cancelled')->count(),
+                'invoices_count' => $invoices->count(),
+                'total_spent' => (float) $invoices->sum('total_amount'),
+                'total_units' => (int) $rentals->sum('quantity'),
+            ],
         ]);
     }
 
@@ -123,11 +179,11 @@ class BorrowerController extends Controller
 
         // Hapus berkas fisik lama bila benar-benar diganti.
         if (array_key_exists('selfie_path', $updateData) && $oldSelfie !== $updateData['selfie_path']) {
-            MediaFile::delete($oldSelfie);
+            MediaFile::delete($oldSelfie, 'borrowers');
         }
 
         if (array_key_exists('ktp_path', $updateData) && $oldKtp !== $updateData['ktp_path']) {
-            MediaFile::delete($oldKtp);
+            MediaFile::delete($oldKtp, 'borrowers');
         }
 
         return back()->with('success', "Data peminjam '{$borrower->name}' berhasil diperbarui.");
@@ -156,8 +212,8 @@ class BorrowerController extends Controller
 
         $borrower->delete();
 
-        MediaFile::delete($selfiePath);
-        MediaFile::delete($ktpPath);
+        MediaFile::delete($selfiePath, 'borrowers');
+        MediaFile::delete($ktpPath, 'borrowers');
 
         return back()->with('success', "Data peminjam '{$name}' berhasil dihapus.");
     }

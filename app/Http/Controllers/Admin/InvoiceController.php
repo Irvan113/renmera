@@ -13,7 +13,10 @@ use App\Services\PdfService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -25,18 +28,28 @@ class InvoiceController extends Controller
     ) {
     }
 
-    public function index(): InertiaResponse
+    public function index(): InertiaResponse|RedirectResponse
     {
         $invoices = Invoice::with(['borrower', 'rental.product', 'creator'])
             ->latest()
             ->paginate(10);
 
+        // Halaman terakhir bisa kosong setelah invoice terakhirnya dihapus.
+        if ($invoices->isEmpty() && $invoices->currentPage() > 1) {
+            return redirect()->route('admin.invoices.index', ['page' => $invoices->lastPage()]);
+        }
+
         $borrowers = Borrower::orderBy('name', 'asc')->get();
         $products = Product::where('is_available', true)->get();
         $rentals = Rental::with(['borrower', 'product'])
-            ->whereIn('status', ['pending', 'active'])
+            ->whereIn('status', ['pending', 'active', 'completed'])
+            ->whereNotIn('id', Invoice::whereNotNull('rental_id')->select('rental_id'))
+            ->where(fn ($q) => $q->whereNull('booking_code')
+                ->orWhereNotIn('booking_code', Invoice::whereNotNull('booking_code')->select('booking_code')))
             ->latest()
-            ->get();
+            ->get()
+            ->reject(fn (Rental $rental) => $this->billingError($rental) !== null)
+            ->values();
 
         // Ringkasan penerimaan hari ini (invoice lunas)
         $todayTotal = Invoice::where('payment_status', 'paid')
@@ -51,6 +64,7 @@ class InvoiceController extends Controller
             'borrowers' => $borrowers,
             'products' => $products,
             'rentals' => $rentals,
+            'bookings' => $this->billableBookings($rentals),
             'today_total' => (float) $todayTotal,
             'today_count' => $todayCount,
         ]);
@@ -63,32 +77,35 @@ class InvoiceController extends Controller
         $subtotal = (float) $validated['subtotal'];
         $discount = (float) ($validated['discount'] ?? 0);
         $totalAmount = max(0, $subtotal - $discount);
-        $downPayment = (float) ($validated['down_payment'] ?? 0);
-        $balanceDue = max(0, $totalAmount - $downPayment);
-
-        // SRS 6.1-k-1: satu booking hanya memiliki satu invoice.
-        $rentalId = $validated['rental_id'] ?? null;
-
-        if ($rentalId && Invoice::where('rental_id', $rentalId)->exists()) {
-            return back()->with('error', 'Peminjaman tersebut sudah memiliki invoice. Satu peminjaman hanya boleh memiliki satu invoice.');
-        }
+        $payment = $this->invoiceService->paymentFields(
+            $validated['payment_status'],
+            (float) ($validated['down_payment'] ?? 0),
+            $totalAmount,
+        );
 
         $borrower = Borrower::findOrFail($validated['borrower_id']);
 
-        $invoice = DB::transaction(function () use ($validated, $subtotal, $discount, $totalAmount, $downPayment, $balanceDue, $borrower) {
+        $invoice = DB::transaction(function () use ($validated, $subtotal, $discount, $totalAmount, $payment, $borrower) {
+            $rental = $this->lockBillableRental((int) $validated['rental_id']);
+
+            if ($rental->borrower_id !== $borrower->id) {
+                throw ValidationException::withMessages([
+                    'borrower_id' => 'Customer harus sama dengan peminjam pada booking yang dipilih.',
+                ]);
+            }
+
             return Invoice::create([
                 'invoice_number' => $this->invoiceService->nextNumber(),
                 'borrower_id' => $borrower->id,
-                'recipient_name' => $borrower->name,
+                'recipient_name' => $validated['recipient_name'],
                 'created_by' => auth()->id(),
-                'rental_id' => $validated['rental_id'] ?? null,
+                'rental_id' => $rental->id,
+                'booking_code' => $rental->booking_code,
                 'items' => $validated['items'],
                 'subtotal' => $subtotal,
                 'discount' => $discount,
                 'total_amount' => $totalAmount,
-                'down_payment' => $downPayment,
-                'balance_due' => $balanceDue,
-                'payment_status' => $validated['payment_status'],
+                ...$payment,
                 'invoice_date' => $validated['invoice_date'],
                 'due_date' => $validated['due_date'] ?? null,
                 'notes' => $validated['notes'] ?? '',
@@ -131,25 +148,52 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Perbarui status pembayaran / DP invoice.
+     * Perbarui nama penerima, diskon, dan status pembayaran / DP invoice.
      */
     public function update(Request $request, Invoice $invoice): RedirectResponse
     {
         $validated = $request->validate([
+            'recipient_name' => ['sometimes', 'required', 'string', 'max:50'],
             'down_payment' => ['nullable', 'numeric', 'min:0'],
             'payment_status' => ['required', 'in:unpaid,down_payment,paid'],
+            'discount_type' => ['nullable', 'in:percent,nominal'],
+            'discount_value' => ['nullable', 'numeric', 'min:0', Rule::when($request->input('discount_type') === 'percent', 'max:100')],
+        ], [
+            'recipient_name.required' => 'Nama penerima wajib diisi.',
+            'recipient_name.max' => 'Nama penerima maksimal 50 karakter.',
+            'discount_value.numeric' => 'Diskon harus berupa angka.',
+            'discount_value.min' => 'Diskon tidak boleh kurang dari 0.',
+            'discount_value.max' => 'Diskon persen harus antara 0 dan 100.',
+            'down_payment.numeric' => 'Uang muka harus berupa angka.',
+            'down_payment.min' => 'Uang muka tidak boleh kurang dari 0.',
         ]);
 
-        $downPayment = $validated['down_payment'] ?? $invoice->down_payment;
-        $balanceDue = max(0, (float) $invoice->total_amount - (float) $downPayment);
+        DB::transaction(function () use ($invoice, $validated) {
+            // Biaya perpanjangan bisa masuk bersamaan, jadi baca subtotal terbaru.
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
-        $invoice->update([
-            'down_payment' => $downPayment,
-            'balance_due' => $balanceDue,
-            'payment_status' => $validated['payment_status'],
-        ]);
+            $subtotal = (float) $invoice->subtotal;
+            $discount = isset($validated['discount_type'])
+                ? InvoiceService::discountAmount($validated['discount_type'], (float) ($validated['discount_value'] ?? 0), $subtotal)
+                : (float) $invoice->discount;
 
-        return back()->with('success', "Status invoice {$invoice->invoice_number} berhasil diperbarui.");
+            if ($discount > $subtotal) {
+                throw ValidationException::withMessages(['discount_value' => 'Diskon tidak boleh melebihi subtotal.']);
+            }
+
+            $total = $subtotal - $discount;
+            $status = $validated['payment_status'];
+            $downPayment = (float) ($validated['down_payment'] ?? ($status === 'unpaid' ? 0 : $invoice->down_payment));
+
+            $invoice->update([
+                'recipient_name' => $validated['recipient_name'] ?? $invoice->recipient_name,
+                'discount' => $discount,
+                'total_amount' => $total,
+                ...$this->invoiceService->paymentFields($status, $downPayment, $total),
+            ]);
+        });
+
+        return back()->with('success', "Invoice {$invoice->invoice_number} berhasil diperbarui.");
     }
 
     public function destroy(Invoice $invoice): RedirectResponse
@@ -158,6 +202,69 @@ class InvoiceController extends Controller
         $invoice->delete();
 
         return back()->with('success', "Invoice {$invoiceNumber} berhasil dihapus.");
+    }
+
+    /**
+     * Booking yang bisa dibuatkan invoice, satu entri per booking, lengkap dengan
+     * barang, jumlah, harga, dan durasinya untuk mengisi form (SRS 4.3.20).
+     */
+    private function billableBookings(Collection $rentals): Collection
+    {
+        return $rentals
+            ->unique(fn (Rental $rental) => $rental->booking_code ?: 'rental-'.$rental->id)
+            ->map(function (Rental $rental) {
+                $billed = $this->invoiceService->rentalsToBill($rental);
+                $promo = $this->invoiceService->promoDiscount($billed);
+
+                return [
+                    'rental_id' => $rental->id,
+                    'booking_code' => $rental->booking_code,
+                    'borrower_id' => $rental->borrower_id,
+                    'borrower_name' => $rental->borrower->name ?? '-',
+                    'start_date' => $rental->start_date,
+                    'promo_discount' => $promo['amount'],
+                    'promo_label' => $promo['label'],
+                    'items' => $billed
+                        ->map(fn (Rental $item) => $this->invoiceService->rentalLine($item))
+                        ->values(),
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * Alasan peminjaman tidak bisa dibuatkan invoice manual, atau null.
+     * SRS 6.1-k-1: satu booking hanya memiliki satu invoice.
+     */
+    private function billingError(Rental $rental): ?string
+    {
+        if ($rental->status === 'pending' && $rental->booking_code) {
+            return 'Booking ini belum di-ACC. Invoice terbit otomatis saat booking di-ACC.';
+        }
+
+        $existing = $this->invoiceService->findForRental($rental);
+
+        return $existing
+            ? "Booking ini sudah memiliki invoice {$existing->invoice_number}. Satu booking hanya boleh memiliki satu invoice."
+            : null;
+    }
+
+    private function lockBillableRental(int $rentalId): Rental
+    {
+        $rental = Rental::findOrFail($rentalId);
+
+        // Kunci seluruh baris booking agar dua invoice tidak terbit bersamaan.
+        Rental::when(
+            $rental->booking_code,
+            fn ($q) => $q->where('booking_code', $rental->booking_code),
+            fn ($q) => $q->whereKey($rental->id),
+        )->lockForUpdate()->get();
+
+        if ($error = $this->billingError($rental)) {
+            throw ValidationException::withMessages(['rental_id' => $error]);
+        }
+
+        return $rental;
     }
 
 }

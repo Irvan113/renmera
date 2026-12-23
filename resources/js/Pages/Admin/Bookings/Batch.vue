@@ -68,7 +68,10 @@
       <!-- Peminjam & Periode -->
       <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-surface-clean rounded-2xl p-5 shadow-xs border border-border-subtle/50 flex flex-col gap-2">
-          <span class="text-[10px] uppercase tracking-wider text-secondary font-bold">Peminjam</span>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] uppercase tracking-wider text-secondary font-bold">Peminjam</span>
+            <Link v-if="borrower?.id" :href="`/admin/peminjam/${borrower.id}`" class="text-[11px] text-primary font-bold hover:underline">Profil Peminjam</Link>
+          </div>
           <span class="font-bold text-sm text-on-surface">{{ borrower?.name }}</span>
           <span class="text-xs text-secondary">{{ borrower?.whatsapp_number }} • {{ borrower?.email }}</span>
           <span class="text-xs text-secondary">{{ borrower?.address }}</span>
@@ -109,6 +112,14 @@
                   <div class="flex flex-col">
                     <span class="font-bold text-on-surface">{{ rental.product?.name }}</span>
                     <span class="text-[11px] text-secondary font-mono">{{ rental.product?.model_code || 'SKU' }}</span>
+                    <button
+                      v-if="['pending', 'active'].includes(rental.status)"
+                      type="button"
+                      @click="openGearModal(rental)"
+                      class="self-start text-[11px] text-primary font-bold hover:underline"
+                    >
+                      Ganti Alat
+                    </button>
                   </div>
                 </td>
                 <td class="py-3 px-4 text-center font-bold">{{ rental.quantity }} unit</td>
@@ -135,12 +146,63 @@
       <p class="text-[11px] text-secondary">
         Stok unit yang dipinjam langsung mengurangi ketersediaan alat pada rentang tanggal tersebut. Invoice hanya dapat dicetak setelah booking di-ACC.
       </p>
+
+      <!-- MODAL GANTI ALAT (SRS 4.3.18) -->
+      <div 
+        v-if="gearRental"
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm"
+      >
+        <form @submit.prevent="submitGear" class="relative w-full max-w-lg bg-surface-clean rounded-2xl shadow-2xl p-6 flex flex-col gap-4 border border-border-subtle">
+          <h3 class="font-bold text-sm text-on-surface">Ganti {{ gearRental.product?.name }} ({{ gearRental.quantity }} unit)</h3>
+
+          <div class="flex flex-col gap-1.5">
+            <label class="text-xs font-semibold text-on-surface">Alat Pengganti *</label>
+            <select 
+              v-model="gearForm.product_id" 
+              required 
+              class="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+            >
+              <option value="" disabled>-- Pilih Alat --</option>
+              <option v-for="p in gearOptions" :key="p.id" :value="p.id">
+                {{ p.name }} ({{ formatCurrency(dailyPrice(p)) }} / hari)
+              </option>
+            </select>
+            <span v-if="gearForm.errors.product_id" class="text-[11px] text-error">{{ gearForm.errors.product_id }}</span>
+          </div>
+
+          <div v-if="newGear" class="p-3 bg-surface-muted rounded-xl flex flex-col gap-1 text-xs text-secondary">
+            <div class="flex items-center justify-between"><span>Biaya sekarang</span><span class="tabular-nums">{{ formatCurrency(gearRental.rental_fee) }}</span></div>
+            <div class="flex items-center justify-between font-bold text-on-surface"><span>Biaya baru ({{ gearDays }} hari)</span><span class="tabular-nums">{{ formatCurrency(newGearFee) }}</span></div>
+          </div>
+          <p v-if="invoice && gearRental.status === 'active'" class="text-[11px] text-secondary">
+            Selisihnya ditambahkan sebagai baris baru di invoice {{ invoice.invoice_number }}.
+          </p>
+
+          <div class="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle/50">
+            <button 
+              type="button" 
+              @click="gearRental = null"
+              class="px-4 py-2.5 rounded-xl bg-surface-muted hover:bg-surface-container text-xs font-bold text-on-surface transition-all"
+            >
+              Batal
+            </button>
+            <button 
+              type="submit" 
+              :disabled="gearForm.processing"
+              class="px-6 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold shadow-sm transition-all active:scale-95 disabled:opacity-60"
+            >
+              Simpan
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
 
@@ -153,9 +215,48 @@ const props = defineProps({
   is_cancelled: Boolean,
   totals: Object,
   period: Object,
+  products_list: {
+    type: Array,
+    default: () => [],
+  },
 });
 
-const { formatCurrency } = useCart();
+const { formatCurrency, rentalDays } = useCart();
+
+// Ganti alat
+const gearRental = ref(null);
+const gearForm = useForm({ product_id: '' });
+
+const gearOptions = computed(() => {
+  const used = props.rentals.filter((r) => ['pending', 'active'].includes(r.status)).map((r) => r.product_id);
+  return props.products_list.filter((p) => !used.includes(p.id));
+});
+
+const newGear = computed(() => props.products_list.find((p) => p.id === gearForm.product_id) || null);
+
+const dailyPrice = (product) => Number(gearRental.value?.duration_type === '12_jam' ? product.price_half_day : product.price_full_day) || 0;
+
+/** Tanggal WIB, sama dengan hitungan hari di server. */
+const wibDate = (value) => new Date(value).toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' });
+
+const gearDays = computed(() => rentalDays(wibDate(gearRental.value.start_date), wibDate(gearRental.value.end_date)));
+
+const newGearFee = computed(() => dailyPrice(newGear.value) * gearRental.value.quantity * gearDays.value);
+
+const openGearModal = (rental) => {
+  gearForm.reset();
+  gearForm.clearErrors();
+  gearRental.value = rental;
+};
+
+const submitGear = () => {
+  gearForm.put(`/admin/booking/rental/${gearRental.value.id}/gear`, {
+    preserveScroll: true,
+    onSuccess: () => {
+      gearRental.value = null;
+    },
+  });
+};
 
 const unitPrice = (rental) => {
   const quantity = Math.max(1, Number(rental.quantity) || 1);

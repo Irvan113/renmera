@@ -38,6 +38,97 @@
         </div>
       </div>
 
+      <!-- CARI BOOKING: ID, nama peminjam, atau tanggal (SRS 4.1.2) -->
+      <section class="bg-surface-clean rounded-2xl shadow-xs border border-border-subtle/50 overflow-hidden">
+        <form @submit.prevent="runSearch" class="p-4 flex flex-wrap items-center gap-2">
+          <div class="relative w-full sm:w-80">
+            <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
+            <input 
+              v-model="bookingSearch"
+              type="text" 
+              placeholder="Cari booking: ID atau nama peminjam..." 
+              maxlength="50"
+              class="w-full pl-10 pr-4 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle/60 focus:bg-surface-clean focus:outline-none"
+            />
+          </div>
+          <input
+            v-model="bookingDate"
+            type="date"
+            class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle/60 focus:bg-surface-clean focus:outline-none"
+            title="Booking yang sedang berjalan pada tanggal ini"
+          />
+          <button
+            type="submit"
+            class="px-4 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold shadow-sm transition-all active:scale-95"
+          >
+            Cari
+          </button>
+          <button
+            v-if="booking_results"
+            type="button"
+            @click="resetBookingSearch"
+            class="px-3 py-2 rounded-xl bg-surface-muted text-xs font-semibold text-secondary hover:text-on-surface transition-colors"
+          >
+            Reset
+          </button>
+          <span v-if="searchError" class="text-xs text-error">{{ searchError }}</span>
+        </form>
+
+        <template v-if="booking_results">
+          <div v-if="booking_results.data.length > 0" class="divide-y divide-border-subtle/40 border-t border-border-subtle/50">
+            <div
+              v-for="booking in booking_results.data"
+              :key="booking.id"
+              class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+            >
+              <div class="flex flex-col gap-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono text-[11px] font-bold text-primary">{{ booking.id }}</span>
+                  <span class="font-bold text-sm text-on-surface">{{ booking.borrower_name }}</span>
+                  <span class="text-[11px] text-secondary">{{ booking.whatsapp_number }}</span>
+                  <span
+                    v-for="status in booking.statuses"
+                    :key="status"
+                    class="px-2 py-0.5 rounded-full bg-surface-muted text-secondary text-[10px] font-bold"
+                  >
+                    {{ status }}
+                  </span>
+                </div>
+                <span class="text-[11px] text-secondary">
+                  {{ booking.products.map(p => `${p.name} x${p.quantity}`).join(' • ') }}
+                </span>
+                <span class="text-[11px] text-secondary flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[14px] text-tertiary">calendar_clock</span>
+                  {{ formatDateTime(booking.start_date) }} s/d {{ formatDateTime(booking.end_date) }}
+                </span>
+              </div>
+              <Link
+                :href="bookingUrl(booking)"
+                class="px-3 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all active:scale-95 shrink-0"
+              >
+                Buka Booking
+              </Link>
+            </div>
+          </div>
+          <p v-else class="p-4 border-t border-border-subtle/50 text-xs text-secondary text-center">Data tidak ditemukan.</p>
+
+          <div v-if="booking_results.last_page > 1" class="p-4 border-t border-border-subtle/50 flex items-center justify-between">
+            <span class="text-xs text-secondary">Halaman {{ booking_results.current_page }} dari {{ booking_results.last_page }} ({{ booking_results.total }} booking)</span>
+            <div class="flex items-center gap-1">
+              <Link
+                v-for="(link, i) in booking_results.links"
+                :key="i"
+                :href="link.url || '#'"
+                preserve-scroll
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold"
+                :class="link.active ? 'bg-primary-container text-on-primary' : 'bg-surface-muted text-secondary hover:text-on-surface'"
+                v-html="link.label"
+              />
+            </div>
+          </div>
+        </template>
+      </section>
+
       <!-- BOOKING BATCH YANG MENUNGGU ACC -->
       <section v-if="pending_groups && pending_groups.length > 0" class="bg-surface-clean rounded-2xl shadow-xs border border-border-subtle/50 overflow-hidden">
         <div class="p-4 border-b border-border-subtle/50 flex items-center justify-between">
@@ -131,13 +222,29 @@
           </div>
         </div>
       </div>
+
+      <!-- Pagination -->
+      <div v-if="products.links && products.links.length > 3" class="p-4 border-t border-border-subtle/50 flex items-center justify-between">
+        <span class="text-xs text-secondary">Halaman {{ products.current_page }} dari {{ products.last_page }}</span>
+        <div class="flex items-center gap-1">
+          <Link 
+            v-for="(link, i) in products.links" 
+            :key="i"
+            :href="link.url || '#'" 
+            preserve-scroll
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold"
+            :class="link.active ? 'bg-primary-container text-on-primary' : 'bg-surface-muted text-secondary hover:text-on-surface'"
+            v-html="link.label"
+          />
+        </div>
+      </div>
     </div>
   </AdminLayout>
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
 
@@ -149,10 +256,19 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  booking_results: {
+    type: Object,
+    default: null,
+  },
   filters: Object,
 });
 
 const search = ref(props.filters?.search || '');
+const bookingSearch = ref(props.filters?.booking || '');
+const bookingDate = ref(props.filters?.date || '');
+
+const page = usePage();
+const searchError = computed(() => page.props.errors?.booking || page.props.errors?.date || '');
 
 const formatDateTime = (dtStr) => {
   if (!dtStr) return '-';
@@ -167,8 +283,26 @@ const formatDateTime = (dtStr) => {
 };
 
 const handleSearch = () => {
-  router.get('/admin/booking', { search: search.value }, { preserveState: true, replace: true });
+  runSearch();
 };
+
+/** Pencarian alat dan pencarian booking berjalan bersama; yang kosong tidak dikirim. */
+const runSearch = () => {
+  const filters = { search: search.value, booking: bookingSearch.value, date: bookingDate.value };
+  const filled = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+  router.get('/admin/booking', filled, { preserveState: true, preserveScroll: true, replace: true });
+};
+
+const resetBookingSearch = () => {
+  bookingSearch.value = '';
+  bookingDate.value = '';
+  runSearch();
+};
+
+/** Peminjaman tanpa kode booking dibuka dari jadwal alatnya. */
+const bookingUrl = (booking) => booking.booking_code
+  ? `/admin/booking/batch/${booking.booking_code}`
+  : `/admin/booking/gear/${booking.product_id}?status=all&search=${encodeURIComponent(booking.borrower_name)}`;
 
 const openGearSchedule = (item) => {
   router.visit(`/admin/booking/gear/${item.id}`);

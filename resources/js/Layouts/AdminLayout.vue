@@ -126,6 +126,16 @@
               <span>Kelola Booking & Rental</span>
             </Link>
 
+            <!-- 8b. Status Penyewaan Alat -->
+            <Link 
+              href="/admin/status-alat" 
+              class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
+              :class="isActive('/admin/status-alat') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
+            >
+              <span class="material-symbols-outlined text-[20px]">event_repeat</span>
+              <span>Status Penyewaan Alat</span>
+            </Link>
+
             <!-- 9. Invoice -->
             <Link 
               href="/admin/invoice" 

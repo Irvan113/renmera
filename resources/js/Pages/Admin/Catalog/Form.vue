@@ -90,7 +90,7 @@
             <input 
               type="file" 
               multiple 
-              accept="image/*"
+              accept=".jpg,.jpeg,.png"
               @change="handleFileUpload"
               class="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
             />
@@ -98,7 +98,7 @@
               <span class="material-symbols-outlined text-[28px]">cloud_upload</span>
             </div>
             <p class="text-sm font-bold text-on-surface">Klik atau seret foto ke sini untuk upload</p>
-            <p class="text-xs text-secondary mt-1">Mendukung JPG, PNG, WEBP hingga 8MB per file</p>
+            <p class="text-xs text-secondary mt-1">Mendukung JPG dan PNG hingga 5MB per file</p>
           </div>
 
           <!-- Tambah via Link URL (Alternatif Cepat / Demo Asset) -->
@@ -117,6 +117,8 @@
               + Tambah URL
             </button>
           </div>
+
+          <span v-if="imageError" class="text-xs text-error font-semibold">{{ imageError }}</span>
 
           <!-- Daftar Preview Foto Galeri (Existing + Newly Added) -->
           <div v-if="allGalleryPreviews.length > 0" class="flex flex-col gap-3 pt-3">
@@ -201,6 +203,7 @@
                 placeholder="Contoh: Sony, Canon, Aputure, DJI"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.brand" class="text-xs text-error">{{ form.errors.brand }}</span>
             </div>
 
             <!-- Model SKU Code -->
@@ -212,6 +215,7 @@
                 placeholder="Contoh: CG-CAM-A7M4"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-mono"
               />
+              <span v-if="form.errors.model_code" class="text-xs text-error">{{ form.errors.model_code }}</span>
             </div>
 
             <!-- Harga 1 Hari (24 Jam) -->
@@ -256,6 +260,7 @@
                 required
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-bold"
               />
+              <span v-if="form.errors.total_stock" class="text-xs text-error">{{ form.errors.total_stock }}</span>
             </div>
 
             <!-- Deskripsi Barang -->
@@ -267,6 +272,7 @@
                 placeholder="Jelaskan kondisi unit, keunggulan fitur, dan perlengkapan bawaan..."
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none leading-relaxed"
               ></textarea>
+              <span v-if="form.errors.description" class="text-xs text-error">{{ form.errors.description }}</span>
             </div>
 
             <!-- Spesifikasi Barang Lengkap -->
@@ -278,6 +284,7 @@
                 placeholder="Sensor: 33MP Full-Frame&#10;Video: 4K 60p 10-Bit 4:2:2&#10;Mount: Sony E-Mount"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-mono leading-relaxed"
               ></textarea>
+              <span v-if="form.errors.specifications" class="text-xs text-error">{{ form.errors.specifications }}</span>
             </div>
           </div>
         </section>
@@ -338,6 +345,12 @@ const form = useForm({
   primary_image_id: props.product?.images?.find(i => i.is_primary)?.id || null,
 });
 
+// Kesalahan foto bisa berada di "images" atau per berkas ("images.0").
+const imageError = computed(() => {
+  const key = Object.keys(form.errors).find((k) => k.startsWith('images') || k.startsWith('image_urls'));
+  return key ? form.errors[key] : '';
+});
+
 const newImageUrl = ref('');
 const localPreviews = ref([]);
 
@@ -371,12 +384,13 @@ const handleFileUpload = (e) => {
   const files = Array.from(e.target.files);
   for (const file of files) {
     if (totalImagesCount.value >= 20) break;
-    form.images.push(file);
     localPreviews.value.push({
       file,
       preview: URL.createObjectURL(file),
     });
   }
+  // Agar foto yang sama bisa dipilih lagi setelah dihapus dari pratinjau.
+  e.target.value = '';
 };
 
 const addImageUrl = () => {
@@ -385,8 +399,8 @@ const addImageUrl = () => {
     alert('Maksimal kuota 20 gambar telah tercapai.');
     return;
   }
-  form.image_urls.push(newImageUrl.value);
   localPreviews.value.push({
+    url: newImageUrl.value,
     preview: newImageUrl.value,
   });
   newImageUrl.value = '';
@@ -408,8 +422,15 @@ const removeImage = (idx, img) => {
 };
 
 const submit = () => {
+  // Kirim hanya foto yang masih ada di pratinjau.
+  form.images = localPreviews.value.filter((p) => p.file).map((p) => p.file);
+  form.image_urls = localPreviews.value.filter((p) => p.url).map((p) => p.url);
+
   if (isEdit.value) {
-    form.put(`/admin/katalog/${props.product.id}`);
+    // PHP tidak membaca berkas dari request PUT, jadi kirim POST + _method.
+    form
+      .transform((data) => ({ ...data, _method: 'put' }))
+      .post(`/admin/katalog/${props.product.id}`);
   } else {
     form.post('/admin/katalog');
   }

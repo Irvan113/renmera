@@ -87,11 +87,6 @@
         </button>
       </form>
 
-      <!-- Hint Info Demo -->
-      <div class="p-3 bg-surface-muted rounded-xl text-[11px] text-secondary text-center border border-border-subtle/40">
-        Default Superadmin: <strong class="text-on-surface">superadmin</strong> • Password: <strong class="text-on-surface">password123</strong>
-      </div>
-
       <div class="text-center">
         <Link href="/" class="text-xs text-secondary hover:text-on-surface font-semibold inline-flex items-center gap-1">
           <span class="material-symbols-outlined text-[14px]">arrow_back</span>
@@ -109,9 +104,9 @@ import { useForm, Link } from '@inertiajs/vue3';
 const showPassword = ref(false);
 
 const form = useForm({
-  username: 'superadmin',
-  password: 'password123',
-  remember: true,
+  username: '',
+  password: '',
+  remember: false,
 });
 
 const submit = () => {
