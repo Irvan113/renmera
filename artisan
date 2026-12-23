@@ -5,6 +5,34 @@ use Illuminate\Foundation\Application;
 
 define('LARAVEL_START', microtime(true));
 
+// Server bawaan (php artisan serve) memakai batas unggah dari folder php/,
+// karena bawaan PHP hanya 2 MB per berkas sedangkan batas aplikasi 5 MB.
+if (($_SERVER['argv'][1] ?? '') === 'serve') {
+    // $_SERVER ikut diisi dan $_ENV dikosongkan agar nilainya diteruskan ke server.
+    $_SERVER['PHP_INI_SCAN_DIR'] = getenv('PHP_INI_SCAN_DIR').PATH_SEPARATOR.__DIR__.DIRECTORY_SEPARATOR.'php';
+
+    // OPcache menyimpan kode yang sudah dibaca sehingga tiap halaman jauh lebih cepat.
+    // Dinyalakan hanya bila belum dimuat oleh php.ini dan berkasnya memang ada.
+    if (! extension_loaded('Zend OPcache')) {
+        $opcacheFile = PHP_OS_FAMILY === 'Windows' ? 'php_opcache.dll' : 'opcache.so';
+
+        foreach ([ini_get('extension_dir'), dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext'] as $extensionDir) {
+            if ($opcachePath = realpath($extensionDir.DIRECTORY_SEPARATOR.$opcacheFile)) {
+                $_SERVER['RENMERA_OPCACHE'] = $opcachePath;
+                $_SERVER['PHP_INI_SCAN_DIR'] .= PATH_SEPARATOR.__DIR__.DIRECTORY_SEPARATOR.'php'.DIRECTORY_SEPARATOR.'opcache';
+                break;
+            }
+        }
+    }
+
+    foreach (['PHP_INI_SCAN_DIR', 'RENMERA_OPCACHE'] as $name) {
+        if (isset($_SERVER[$name])) {
+            putenv($name.'='.$_SERVER[$name]);
+            unset($_ENV[$name]);
+        }
+    }
+}
+
 // Register the Composer autoloader...
 if (file_exists(__DIR__.'/vendor/autoload.php')) {
     require __DIR__.'/vendor/autoload.php';

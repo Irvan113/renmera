@@ -1,19 +1,20 @@
 <template>
   <AdminLayout>
+    <Head title="Data Peminjam" />
     <div class="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-12">
       
       <!-- Top Title & Quick Stats -->
       <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
         <div>
           <div class="flex items-center gap-2 mb-1">
-            <span class="font-label-sm text-[11px] uppercase tracking-wider text-primary font-bold">
+            <span class="font-label-sm text-[12px] uppercase tracking-wider text-primary font-bold">
               Database Pelanggan & Verifikasi Identitas
             </span>
             <span class="w-1.5 h-1.5 rounded-full bg-border-subtle"></span>
             <span class="text-xs text-secondary">A-Z Terkunci • Maksimal 10 Data / Halaman</span>
           </div>
           <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Data Peminjam</h1>
-          <p class="text-xs text-secondary mt-0.5">
+          <p class="text-sm text-secondary mt-0.5">
             Manajemen identitas terverifikasi peminjam, kartu identitas KTP/KTM asli, dan kontak WhatsApp darurat.
           </p>
         </div>
@@ -23,10 +24,6 @@
             <span class="material-symbols-outlined text-[18px] text-tertiary">groups</span>
             <span>Total: <strong class="text-on-surface">{{ total_borrowers }} Peminjam</strong></span>
           </div>
-          <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-clean border border-border-subtle text-xs font-semibold text-whatsapp-cta">
-            <span class="material-symbols-outlined text-[18px]">verified</span>
-            <span>100% ID Terverifikasi</span>
-          </div>
         </div>
       </div>
 
@@ -34,18 +31,32 @@
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-surface-clean border border-border-subtle/50 shadow-xs">
         
         <!-- Search Input -->
-        <div class="flex flex-1 items-center gap-3 max-w-xl">
-          <div class="relative flex-1">
+        <div class="flex flex-wrap sm:flex-nowrap flex-1 items-center gap-3 max-w-xl">
+          <div class="relative basis-full sm:basis-0 sm:flex-1">
             <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
-            <input 
+            <input aria-label="Cari ID (contoh #12), nama, nomor WA" 
               v-model="searchQuery"
               @keyup.enter="handleSearch"
               type="text" 
-              placeholder="Cari nama peminjam, nomor WA atau alamat..." 
-              maxlength="50"
+              placeholder="Cari ID (contoh #12), nama, nomor WA..." 
               class="w-full h-11 pl-10 pr-4 rounded-xl bg-surface-muted text-xs text-on-surface placeholder:text-secondary focus:bg-surface-clean focus:outline-none border border-border-subtle/60"
             />
           </div>
+          <input aria-label="Tanggal pinjam"
+            v-model="dateFilter"
+            @change="handleSearch"
+            type="date"
+            title="Tanggal pinjam"
+            class="h-11 px-3 rounded-xl bg-surface-muted text-xs text-on-surface focus:bg-surface-clean focus:outline-none border border-border-subtle/60 shrink-0"
+          />
+          <button
+            v-if="searchQuery || dateFilter"
+            type="button"
+            @click="resetSearch"
+            class="h-11 px-3 rounded-xl bg-surface-muted text-xs font-semibold text-secondary hover:text-on-surface transition-colors shrink-0"
+          >
+            Reset
+          </button>
           <div class="hidden md:flex items-center h-11 gap-1.5 px-3 rounded-xl bg-surface-muted text-secondary shrink-0 border border-border-subtle/40">
             <span class="material-symbols-outlined text-[18px] text-primary">sort_by_alpha</span>
             <span class="text-xs font-bold text-on-surface">Nama: A &rarr; Z</span>
@@ -66,9 +77,9 @@
       <!-- DAFTAR DATA PEMINJAM: CARD MEMANJANG KE SAMPING & MENURUN KE BAWAH (HORIZONTAL CARD STACK) -->
       <div class="flex flex-col gap-3">
         <!-- Header Row (Desktop) -->
-        <div class="hidden xl:grid grid-cols-12 gap-4 px-6 py-1 text-secondary font-label-sm text-[11px] uppercase tracking-wider font-bold">
+        <div class="hidden xl:grid grid-cols-12 gap-4 px-6 py-1 text-secondary font-label-sm text-[12px] uppercase tracking-wider font-bold">
           <div class="col-span-3">Peminjam & Identitas</div>
-          <div class="col-span-2">Verifikasi KTP Asli</div>
+          <div class="col-span-2">Foto KTP</div>
           <div class="col-span-2">Kontak WhatsApp</div>
           <div class="col-span-3">Alamat Domisili</div>
           <div class="col-span-1 text-center">Rental Log</div>
@@ -91,15 +102,12 @@
                   :alt="b.name" 
                   class="w-12 h-12 rounded-xl object-cover bg-surface-muted border border-border-subtle shadow-xs" 
                 />
-                <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-whatsapp-cta flex items-center justify-center text-white text-[10px]">
-                  <span class="material-symbols-outlined text-[12px]">check</span>
-                </span>
               </div>
               <div class="flex flex-col min-w-0">
-                <Link :href="`/admin/peminjam/${b.id}`" class="font-bold text-sm text-on-surface truncate hover:text-primary transition-colors">
+                <Link prefetch :href="`/admin/peminjam/${b.id}`" class="font-bold text-sm text-on-surface truncate hover:text-primary transition-colors">
                   {{ b.name }}
                 </Link>
-                <span class="text-xs text-secondary truncate">{{ b.email }}</span>
+                <span class="text-xs text-secondary truncate">ID #{{ b.id }} • {{ b.email }}</span>
               </div>
             </div>
 
@@ -114,8 +122,8 @@
                 <img :src="b.ktp_preview_url || b.ktp_path" :alt="`KTP ${b.name}`" class="w-full h-full object-cover" />
               </a>
               <div class="flex flex-col">
-                <span class="font-bold text-xs text-on-surface">KTP Asli</span>
-                <a :href="b.ktp_preview_url || b.ktp_path" target="_blank" class="text-[11px] text-accent-blue hover:underline">
+                <span class="font-bold text-xs text-on-surface">KTP</span>
+                <a :href="b.ktp_preview_url || b.ktp_path" target="_blank" class="text-[12px] text-accent-blue hover:underline">
                   Perbesar Foto
                 </a>
               </div>
@@ -126,13 +134,13 @@
               <a 
                 :href="`https://wa.me/${cleanNumber(b.whatsapp_number)}`" 
                 target="_blank" 
+                :aria-label="`Chat WhatsApp ${b.name}`"
                 class="w-8 h-8 rounded-full bg-whatsapp-cta/15 text-whatsapp-cta flex items-center justify-center hover:bg-whatsapp-cta hover:text-white transition-colors shrink-0"
               >
                 <span class="material-symbols-outlined text-[18px]">chat</span>
               </a>
               <div class="flex flex-col">
                 <span class="font-bold text-xs text-on-surface">{{ b.whatsapp_number }}</span>
-                <span class="text-[10px] text-whatsapp-cta font-semibold">WhatsApp Aktif</span>
               </div>
             </div>
 
@@ -144,17 +152,17 @@
 
             <!-- Col 5: Rental Log (1 Col) -->
             <div class="xl:col-span-1 flex xl:justify-center">
-              <span class="px-2.5 py-1 rounded-full bg-surface-muted text-on-surface font-semibold text-[11px]" title="Total transaksi sewa">
+              <span class="px-2.5 py-1 rounded-full whitespace-nowrap bg-surface-muted text-on-surface font-semibold text-[12px]" title="Total transaksi sewa">
                 {{ b.total_rentals_count || 0 }}x Sewa
               </span>
             </div>
 
             <!-- Col 6: Tindakan Edit & Hapus (1 Col) -->
             <div class="xl:col-span-1 flex items-center justify-end gap-1">
-              <Link
+              <Link prefetch
                 :href="`/admin/peminjam/${b.id}`"
                 class="w-8 h-8 rounded-lg text-secondary hover:text-primary hover:bg-surface-muted flex items-center justify-center transition-colors"
-                title="Lihat Detail Peminjam"
+                title="Lihat Detail Peminjam" aria-label="Lihat Detail Peminjam"
               >
                 <span class="material-symbols-outlined text-[18px]">visibility</span>
               </Link>
@@ -162,7 +170,7 @@
                 type="button" 
                 @click="openModalEdit(b)"
                 class="w-8 h-8 rounded-lg text-secondary hover:text-on-surface hover:bg-surface-muted flex items-center justify-center transition-colors" 
-                title="Edit Data Peminjam"
+                title="Edit Data Peminjam" aria-label="Edit Data Peminjam"
               >
                 <span class="material-symbols-outlined text-[18px]">edit</span>
               </button>
@@ -170,7 +178,7 @@
                 type="button" 
                 @click="deleteBorrower(b)"
                 class="w-8 h-8 rounded-lg text-error hover:bg-error-container/40 flex items-center justify-center transition-colors" 
-                title="Hapus Data Peminjam"
+                title="Hapus Data Peminjam" aria-label="Hapus Data Peminjam"
               >
                 <span class="material-symbols-outlined text-[18px]">delete</span>
               </button>
@@ -180,7 +188,7 @@
 
         <!-- Empty State -->
         <div v-if="borrowers.data.length === 0" class="p-12 text-center bg-surface-clean rounded-2xl border border-dashed border-border-subtle">
-          <p class="text-xs text-secondary">Tidak ada data peminjam yang ditemukan.</p>
+          <p class="text-sm text-secondary">Data tidak ditemukan.</p>
         </div>
       </div>
 
@@ -188,7 +196,7 @@
       <div v-if="borrowers.links && borrowers.links.length > 3" class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 text-xs text-secondary">
         <span>Menampilkan {{ borrowers.from || 0 }} - {{ borrowers.to || 0 }} dari {{ borrowers.total }} peminjam</span>
         <div class="flex items-center gap-1">
-          <Link 
+          <Link prefetch
             v-for="(link, i) in borrowers.links" 
             :key="i"
             :href="link.url || '#'" 
@@ -218,10 +226,10 @@
                 <h3 class="font-bold text-sm text-on-surface">
                   {{ isEditing ? 'Edit Data Peminjam' : 'Tambahkan Data Peminjam Baru' }}
                 </h3>
-                <p class="text-[11px] text-secondary">Seluruh bagian form wajib diisi (*) untuk protokol verifikasi studio.</p>
+                <p class="text-[12px] text-secondary">Seluruh bagian form wajib diisi (*) untuk protokol verifikasi studio.</p>
               </div>
             </div>
-            <button type="button" @click="closeModal" class="text-secondary hover:text-on-surface">
+            <button aria-label="Tutup" type="button" @click="closeModal" class="text-secondary hover:text-on-surface">
               <span class="material-symbols-outlined text-[20px]">close</span>
             </button>
           </div>
@@ -236,11 +244,11 @@
 
             <!-- Nama Lengkap Sesuai KTP -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface flex items-center gap-1">
+              <label for="borrowers-1" class="text-xs font-semibold text-on-surface flex items-center gap-1">
                 <span>Nama Lengkap Sesuai KTP</span>
                 <span class="text-error font-bold">*</span>
               </label>
-              <input 
+              <input id="borrowers-1" 
                 v-model="borrowerForm.name" 
                 type="text" 
                 required 
@@ -252,11 +260,11 @@
 
             <!-- Nomor WhatsApp Aktif -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface flex items-center gap-1">
+              <label for="borrowers-2" class="text-xs font-semibold text-on-surface flex items-center gap-1">
                 <span>Nomor WhatsApp Aktif</span>
                 <span class="text-error font-bold">*</span>
               </label>
-              <input 
+              <input id="borrowers-2" 
                 v-model="borrowerForm.whatsapp_number" 
                 type="tel" 
                 required 
@@ -268,11 +276,11 @@
 
             <!-- Email Peminjam -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface flex items-center gap-1">
+              <label for="borrowers-3" class="text-xs font-semibold text-on-surface flex items-center gap-1">
                 <span>Email Peminjam</span>
                 <span class="text-error font-bold">*</span>
               </label>
-              <input 
+              <input id="borrowers-3" 
                 v-model="borrowerForm.email" 
                 type="email" 
                 required 
@@ -284,11 +292,11 @@
 
             <!-- Alamat Lengkap Domisili Peminjam -->
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface flex items-center gap-1">
+              <label for="borrowers-4" class="text-xs font-semibold text-on-surface flex items-center gap-1">
                 <span>Alamat Lengkap Domisili Peminjam</span>
                 <span class="text-error font-bold">*</span>
               </label>
-              <textarea 
+              <textarea id="borrowers-4" 
                 v-model="borrowerForm.address" 
                 rows="2"
                 required 
@@ -300,19 +308,19 @@
 
             <!-- Foto Selfie Peminjam -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface flex items-center justify-between">
+              <label for="borrowers-5" class="text-xs font-semibold text-on-surface flex items-center justify-between">
                 <span>Foto Selfie Peminjam (Upload File / Storage)</span>
                 <span class="text-error font-bold">*</span>
               </label>
               <div class="flex flex-col sm:flex-row gap-2">
-                <input 
+                <input id="borrowers-5" 
                   type="file" 
                   accept="image/*"
                   @change="e => borrowerForm.selfie = e.target.files[0]"
                   class="block w-full text-xs text-secondary file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface-clean file:text-primary hover:file:bg-surface-container cursor-pointer p-1 rounded-xl bg-surface-muted border border-border-subtle"
                 />
               </div>
-              <input 
+              <input aria-label="Atau path/URL storage (misal: /storage/borrowers/selfie.jpg)" 
                 v-model="borrowerForm.selfie_url" 
                 type="text" 
                 placeholder="Atau path/URL storage (misal: /storage/borrowers/selfie.jpg)" 
@@ -324,19 +332,19 @@
 
             <!-- Foto KTP Peminjam -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface flex items-center justify-between">
+              <label for="borrowers-6" class="text-xs font-semibold text-on-surface flex items-center justify-between">
                 <span>Foto KTP Asli Peminjam (Upload File / Storage)</span>
                 <span class="text-error font-bold">*</span>
               </label>
               <div class="flex flex-col sm:flex-row gap-2">
-                <input 
+                <input id="borrowers-6" 
                   type="file" 
                   accept="image/*"
                   @change="e => borrowerForm.ktp = e.target.files[0]"
                   class="block w-full text-xs text-secondary file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface-clean file:text-primary hover:file:bg-surface-container cursor-pointer p-1 rounded-xl bg-surface-muted border border-border-subtle"
                 />
               </div>
-              <input 
+              <input aria-label="Atau path/URL storage (misal: /storage/borrowers/ktp.jpg)" 
                 v-model="borrowerForm.ktp_url" 
                 type="text" 
                 placeholder="Atau path/URL storage (misal: /storage/borrowers/ktp.jpg)" 
@@ -373,8 +381,12 @@
 
 <script setup>
 import { ref } from 'vue';
-import { useForm, Link, router } from '@inertiajs/vue3';
+import { Head, useForm, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useEscape } from '@/Composables/useEscape';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   borrowers: Object,
@@ -383,6 +395,7 @@ const props = defineProps({
 });
 
 const searchQuery = ref(props.filters?.search || '');
+const dateFilter = ref(props.filters?.date || '');
 const showModal = ref(false);
 const isEditing = ref(false);
 const editingId = ref(null);
@@ -400,8 +413,15 @@ const borrowerForm = useForm({
 
 const handleSearch = () => {
   router.get('/admin/peminjam', {
-    search: searchQuery.value,
+    search: searchQuery.value || undefined,
+    date: dateFilter.value || undefined,
   }, { preserveState: true, replace: true });
+};
+
+const resetSearch = () => {
+  searchQuery.value = '';
+  dateFilter.value = '';
+  handleSearch();
 };
 
 const cleanNumber = (num) => {
@@ -449,8 +469,10 @@ const submitBorrowerForm = () => {
   }
 };
 
-const deleteBorrower = (b) => {
-  if (confirm(`Hapus data peminjam '${b.name}'?`)) {
+useEscape(closeModal);
+
+const deleteBorrower = async (b) => {
+  if (await confirmAction(`Hapus data peminjam '${b.name}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/peminjam/${b.id}`);
   }
 };

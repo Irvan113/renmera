@@ -20,7 +20,7 @@ class GearCatalogController extends Controller
 {
     public function index(Request $request): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        ValidationRules::validateSearch($request);
 
         $categoryFilter = $request->query('kategori');
         $search = $request->query('search');
@@ -123,7 +123,7 @@ class GearCatalogController extends Controller
             }
         }
 
-        return redirect()->route('admin.catalog.index')->with('success', 'Peralatan berhasil ditambahkan ke katalog.');
+        return redirect()->route('admin.catalog.index')->with('success', 'Alat berhasil ditambahkan ke katalog.');
     }
 
     /**
@@ -204,14 +204,14 @@ class GearCatalogController extends Controller
                 ->update(['is_primary' => true]);
         }
 
-        return redirect()->route('admin.catalog.index')->with('success', 'Peralatan berhasil diperbarui.');
+        return redirect()->route('admin.catalog.index')->with('success', 'Alat berhasil diperbarui.');
     }
 
     public function destroy(Product $product): RedirectResponse
     {
         if ($product->rentals()->exists()) {
             return redirect()->route('admin.catalog.index')
-                ->with('error', "Peralatan '{$product->name}' tidak dapat dihapus karena sudah memiliki riwayat peminjaman.");
+                ->with('error', "Alat '{$product->name}' tidak dapat dihapus karena sudah memiliki riwayat peminjaman.");
         }
 
         // Hapus seluruh berkas foto fisik sebelum data dihapus.
@@ -223,7 +223,7 @@ class GearCatalogController extends Controller
 
         $product->delete();
 
-        return redirect()->route('admin.catalog.index')->with('success', 'Peralatan berhasil dihapus dari katalog.');
+        return redirect()->route('admin.catalog.index')->with('success', 'Alat berhasil dihapus dari katalog.');
     }
 
     public function deleteImage(ProductImage $image): RedirectResponse

@@ -271,5 +271,6 @@ php artisan optimize:clear         # Bersihkan cache config/route/view
 | `Unknown database` | Pastikan database sudah dibuat dan `DB_DATABASE` di `.env` benar. |
 | `Connection refused` (MySQL) | Pastikan service MySQL berjalan. macOS: `brew services start mysql`. |
 | `No application encryption key` | Jalankan `php artisan key:generate`. |
+| Foto di bawah 5 MB ditolak | Jalankan server lewat `php artisan serve` atau `run-server.bat`. Di hosting, batas unggah diatur di `public/.user.ini`. |
 | Gambar upload tidak tampil | Jalankan `php artisan storage:link`. |
 | Error permission di macOS | `chmod -R 775 storage bootstrap/cache`. |

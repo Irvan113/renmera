@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Services\InvoiceService;
+use App\Support\ValidationRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -61,7 +62,7 @@ class InvoiceRequest extends FormRequest
         return [
             'borrower_id' => ['required', 'exists:borrowers,id'],
             'rental_id' => ['required', 'exists:rentals,id'],
-            'recipient_name' => ['required', 'string', 'max:50'],
+            'recipient_name' => ['required', 'string', ...ValidationRules::PERSON_NAME],
             'items' => ['required', 'array', 'min:1'],
             'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.duration' => ['nullable', 'string', 'max:50'],
@@ -99,7 +100,8 @@ class InvoiceRequest extends FormRequest
             'rental_id.exists' => 'Booking yang dipilih tidak ditemukan.',
             'recipient_name.required' => 'Nama penerima wajib diisi.',
             'recipient_name.max' => 'Nama penerima maksimal 50 karakter.',
-            'borrower_id.required' => 'Customer peminjam wajib dipilih.',
+            'recipient_name.regex' => 'Nama penerima hanya boleh berisi huruf dan spasi.',
+            'borrower_id.required' => 'Peminjam wajib dipilih.',
             'due_date.after_or_equal' => 'Jatuh tempo tidak boleh lebih awal dari tanggal invoice.',
             'items.*.duration.max' => 'Durasi maksimal 50 karakter.',
             'discount.min' => 'Diskon tidak boleh kurang dari 0.',

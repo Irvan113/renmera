@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class Rental extends Model
 {
@@ -116,12 +117,51 @@ class Rental extends Model
     {
         $product = Product::whereKey($this->product_id)->lockForUpdate()->firstOrFail();
 
-        $booked = (int) self::where('product_id', $this->product_id)
-            ->whereKeyNot($this->id)
-            ->occupying(Carbon::parse($start), Carbon::parse($end))
-            ->sum('quantity');
+        return self::bookedUnits($product->id, $start, $end, $this->id) + max(1, (int) $this->quantity) <= $product->total_stock;
+    }
 
-        return $booked + max(1, (int) $this->quantity) <= $product->total_stock;
+    /**
+     * Unit terbanyak yang terpakai pada satu waktu di dalam rentang tanggal.
+     */
+    public static function bookedUnits(int $productId, $start, $end, ?int $exceptId = null): int
+    {
+        $start = Carbon::parse($start);
+
+        return self::peakUnits(
+            self::where('product_id', $productId)
+                ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+                ->occupying($start, Carbon::parse($end))
+                ->get(),
+            $start,
+        );
+    }
+
+    /**
+     * Pemakaian tertinggi pada satu waktu sejak $start. Booking yang berurutan
+     * tidak dijumlahkan karena memakai unit yang sama secara bergantian.
+     * Pemakaian hanya bisa naik saat sebuah booking mulai, jadi cukup titik itu
+     * yang diperiksa.
+     *
+     * @param  Collection<int, Rental>  $rentals  Hasil scope occupying()
+     */
+    public static function peakUnits(Collection $rentals, $start): int
+    {
+        $start = Carbon::parse($start);
+
+        return (int) $rentals
+            ->map(fn (Rental $rental) => $rental->start_date->max($start))
+            ->map(fn (Carbon $time) => $rentals
+                ->filter(fn (Rental $rental) => $rental->usesStockAt($time))
+                ->sum('quantity'))
+            ->max();
+    }
+
+    private function usesStockAt(Carbon $time): bool
+    {
+        $isLate = $this->status === 'active' && $this->end_date->isPast();
+
+        return $this->start_date->lessThanOrEqualTo($time)
+            && ($isLate || $this->end_date->greaterThan($time) || $this->start_date->equalTo($time));
     }
 
     /**

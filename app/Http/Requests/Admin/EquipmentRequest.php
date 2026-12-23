@@ -48,15 +48,15 @@ class EquipmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'name.regex' => 'Nama peralatan hanya boleh berisi huruf, angka, spasi, dan tanda hubung.',
-            'name.max' => 'Nama peralatan maksimal 50 karakter.',
+            'name.regex' => 'Nama alat hanya boleh berisi huruf, angka, spasi, dan tanda hubung.',
+            'name.max' => 'Nama alat maksimal 50 karakter.',
             'description.required' => 'Deskripsi detail wajib diisi.',
             'description.max' => 'Deskripsi detail maksimal 1.000 karakter.',
             'price_full_day.gt' => 'Harga per hari harus lebih dari 0.',
             'price_half_day.gt' => 'Harga per setengah hari harus lebih dari 0.',
             'price_half_day.lte' => 'Harga per setengah hari tidak boleh lebih besar daripada harga per hari.',
-            'images.required_without' => 'Foto peralatan wajib diunggah minimal 1 foto.',
-            'images.max' => 'Jumlah foto peralatan maksimal 20.',
+            'images.required_without' => 'Foto alat wajib diunggah minimal 1 foto.',
+            'images.max' => 'Jumlah foto alat maksimal 20.',
             'images.*.image' => 'Berkas foto harus berupa gambar.',
             'images.*.uploaded' => 'Foto gagal diunggah. Coba gunakan berkas yang lebih kecil.',
             'brand.max' => 'Brand maksimal 100 karakter.',

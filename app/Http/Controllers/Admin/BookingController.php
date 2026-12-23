@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exceptions\BookingConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BatchBookingRequest;
 use App\Http\Requests\Admin\RentalRequest;
@@ -10,6 +11,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Rental;
 use App\Models\RentalStatusLog;
+use App\Services\BookingConflictService;
 use App\Services\InvoiceService;
 use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
@@ -30,8 +32,10 @@ class BookingController extends Controller
 
     private const KTP_DIR = 'borrowers/ktp';
 
-    public function __construct(private readonly InvoiceService $invoiceService)
-    {
+    public function __construct(
+        private readonly InvoiceService $invoiceService,
+        private readonly BookingConflictService $conflictService,
+    ) {
     }
 
     /**
@@ -39,8 +43,7 @@ class BookingController extends Controller
      */
     public function index(Request $request): Response
     {
-        $request->validate([
-            'search' => ValidationRules::SEARCH,
+        ValidationRules::validateSearch($request, [
             'booking' => ValidationRules::SEARCH,
             'date' => ['nullable', 'date_format:Y-m-d'],
         ], [
@@ -200,9 +203,9 @@ class BookingController extends Controller
         $end = Carbon::parse($validated['end_date']);
 
         $booked = Rental::occupying($start, $end)
-            ->selectRaw('product_id, SUM(quantity) as booked_units')
+            ->get()
             ->groupBy('product_id')
-            ->pluck('booked_units', 'product_id');
+            ->map(fn ($rentals) => Rental::peakUnits($rentals, $start));
 
         $products = Product::orderBy('name', 'asc')
             ->get(['id', 'total_stock'])
@@ -233,41 +236,30 @@ class BookingController extends Controller
         $durationType = $validated['duration_type'];
         $items = collect($validated['items']);
 
-        $products = Product::whereIn('id', $items->pluck('product_id'))->get()->keyBy('id');
-
-        // Stok terpakai pada rentang tanggal yang diminta (pending ikut mengunci stok).
-        $booked = Rental::whereIn('product_id', $items->pluck('product_id'))
-            ->occupying($start, $end)
-            ->selectRaw('product_id, SUM(quantity) as booked_units')
-            ->groupBy('product_id')
-            ->pluck('booked_units', 'product_id');
-
-        $stockErrors = [];
-
-        foreach ($items as $index => $item) {
-            $product = $products->get($item['product_id']);
-            $bookedUnits = (int) ($booked[$item['product_id']] ?? 0);
-            $available = max(0, ($product->total_stock ?? 0) - $bookedUnits);
-
-            if ($item['qty'] > $available) {
-                $stockErrors["items.{$index}.qty"] = "Stok {$product->name} tidak mencukupi untuk tanggal tersebut (tersisa {$available} unit).";
-            }
-        }
-
-        if ($stockErrors !== []) {
-            throw ValidationException::withMessages($stockErrors);
-        }
-
-        if ($validated['borrower_mode'] === 'new'
-            && Borrower::where('whatsapp_number', $validated['whatsapp_number'])->exists()) {
-            throw ValidationException::withMessages([
-                'whatsapp_number' => 'Nomor WhatsApp ini sudah terdaftar di Data Peminjam. Pilih peminjam yang sudah ada.',
-            ]);
-        }
-
         $bookingCode = $this->generateBookingCode();
 
-        DB::transaction(function () use ($request, $validated, $items, $products, $start, $end, $durationType, $bookingCode) {
+        $stockErrors = DB::transaction(function () use ($request, $validated, $items, $start, $end, $durationType, $bookingCode) {
+            // Baris alat dikunci lebih dulu agar dua booking bersamaan dicek
+            // bergantian. Urutan ID dibuat tetap supaya tidak saling menunggu.
+            $products = Product::whereIn('id', $items->pluck('product_id'))
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $stockErrors = $this->stockErrors($items, $products, $start, $end);
+
+            if ($stockErrors !== []) {
+                return $stockErrors;
+            }
+
+            if ($validated['borrower_mode'] === 'new'
+                && Borrower::where('whatsapp_number', $validated['whatsapp_number'])->exists()) {
+                throw ValidationException::withMessages([
+                    'whatsapp_number' => 'Nomor WhatsApp ini sudah terdaftar di Data Peminjam. Pilih peminjam yang sudah ada.',
+                ]);
+            }
+
             $borrower = $this->resolveBorrower($request, $validated);
 
             foreach ($items as $item) {
@@ -290,11 +282,50 @@ class BookingController extends Controller
 
                 $rental->logStatus('pending', 'Booking batch dibuat');
             }
+
+            return [];
         });
+
+        if ($stockErrors !== []) {
+            $borrower = $validated['borrower_mode'] === 'existing' ? Borrower::find($validated['borrower_id']) : null;
+
+            $reported = $this->conflictService->report('booking', [
+                'borrower_id' => $borrower?->id,
+                'borrower_name' => $borrower->name ?? $validated['name'],
+                'borrower_whatsapp' => $borrower->whatsapp_number ?? $validated['whatsapp_number'],
+            ], $items->pluck('qty', 'product_id')->map(fn ($qty) => (int) $qty)->all(), $start, $end);
+
+            if ($reported !== '') {
+                $stockErrors['items'] = trim($reported);
+            }
+
+            throw ValidationException::withMessages($stockErrors);
+        }
 
         return redirect()
             ->route('admin.bookings.batch', $bookingCode)
             ->with('success', 'Booking baru berhasil dibuat dan menunggu ACC. Setelah di-ACC invoice otomatis terbit.');
+    }
+
+    /**
+     * Pesan untuk setiap alat yang stoknya kurang (pending ikut mengunci stok).
+     *
+     * @return array<string, string>
+     */
+    private function stockErrors($items, $products, Carbon $start, Carbon $end): array
+    {
+        $errors = [];
+
+        foreach ($items as $index => $item) {
+            $product = $products->get($item['product_id']);
+            $available = max(0, $product->total_stock - Rental::bookedUnits($product->id, $start, $end));
+
+            if ($item['qty'] > $available) {
+                $errors["items.{$index}.qty"] = "Stok {$product->name} tidak mencukupi untuk tanggal tersebut (tersisa {$available} unit).";
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -423,7 +454,7 @@ class BookingController extends Controller
      */
     public function showGear(Request $request, Product $product): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        ValidationRules::validateSearch($request);
 
         $product->load(['category', 'primaryImage']);
 
@@ -489,17 +520,15 @@ class BookingController extends Controller
 
         $borrower = Borrower::findOrFail($validated['borrower_id']);
 
-        // Cek ketersediaan stok pada rentang tanggal yang diminta
-        // (menghitung peminjaman yang masih menunggu ACC maupun yang sudah aktif).
-        $booked = (int) Rental::where('product_id', $product->id)
-            ->occupying(Carbon::parse($validated['start_date']), Carbon::parse($validated['end_date']))
-            ->sum('quantity');
+        $saved = DB::transaction(function () use ($product, $borrower, $validated) {
+            // Kunci baris alat agar dua booking bersamaan dicek bergantian
+            // (menghitung peminjaman yang masih menunggu ACC maupun yang sudah aktif).
+            $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
 
-        if ($booked >= $product->total_stock) {
-            return back()->with('error', "Stok {$product->name} tidak mencukupi untuk rentang tanggal tersebut (tersedia {$product->total_stock} unit).");
-        }
+            if (Rental::bookedUnits($product->id, $validated['start_date'], $validated['end_date']) >= $product->total_stock) {
+                return false;
+            }
 
-        DB::transaction(function () use ($product, $borrower, $validated) {
             $rental = Rental::create([
                 'product_id' => $product->id,
                 'borrower_id' => $borrower->id,
@@ -517,7 +546,19 @@ class BookingController extends Controller
 
             // SRS 6.1-i-5: catat status awal pada riwayat status alat.
             $rental->logStatus('pending', 'Booking dibuat');
+
+            return true;
         });
+
+        if (! $saved) {
+            $reported = $this->conflictService->report('booking', [
+                'borrower_id' => $borrower->id,
+                'borrower_name' => $borrower->name,
+                'borrower_whatsapp' => $borrower->whatsapp_number,
+            ], [$product->id => 1], $validated['start_date'], $validated['end_date']);
+
+            return back()->with('error', "Stok {$product->name} tidak mencukupi untuk rentang tanggal tersebut (tersedia {$product->total_stock} unit).{$reported}");
+        }
 
         return back()->with('success', "Peminjam '{$borrower->name}' berhasil ditambahkan ke unit {$product->name} dan menunggu ACC.");
     }
@@ -545,7 +586,7 @@ class BookingController extends Controller
             $validated['status'] = 'pending';
         }
 
-        DB::transaction(function () use ($rental, $validated, $approved) {
+        $this->conflictService->transaction(function () use ($rental, $validated, $approved) {
             $this->ensureScheduleAvailable($rental, $validated);
 
             $oldDays = Rental::rentalDays($rental->start_date, $rental->end_date);
@@ -596,9 +637,9 @@ class BookingController extends Controller
             'product_id.exists' => 'Alat pengganti tidak ditemukan atau sedang nonaktif.',
         ]);
 
-        $message = DB::transaction(function () use ($rental, $validated) {
+        $message = $this->conflictService->transaction(function () use ($rental, $validated) {
             $rental = Rental::whereKey($rental->id)->lockForUpdate()->firstOrFail();
-            $newProduct = Product::findOrFail($validated['product_id']);
+            $newProduct = Product::whereKey($validated['product_id'])->lockForUpdate()->firstOrFail();
 
             $this->ensureGearCanChange($rental, $newProduct);
 
@@ -653,7 +694,10 @@ class BookingController extends Controller
         $candidate = $rental->replicate()->forceFill(['id' => $rental->id, 'product_id' => $newProduct->id]);
 
         if (! $candidate->hasStockFor($start, $end)) {
-            $reject("Stok {$newProduct->name} tidak mencukupi pada jadwal booking ini.");
+            throw new BookingConflictException(
+                "Stok {$newProduct->name} tidak mencukupi pada jadwal booking ini.",
+                'ganti_alat', 'product_id', $candidate, $start, $end,
+            );
         }
     }
 
@@ -718,9 +762,10 @@ class BookingController extends Controller
             && $end->lessThanOrEqualTo($rental->end_date);
 
         if (! $withinOldSchedule && ! $rental->hasStockFor($start, $end)) {
-            throw ValidationException::withMessages([
-                'end_date' => "Jadwal bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tersebut.",
-            ]);
+            throw new BookingConflictException(
+                "Jadwal bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tersebut.",
+                'jadwal', 'end_date', $rental, $start, $end,
+            );
         }
     }
 
@@ -798,22 +843,14 @@ class BookingController extends Controller
             return Borrower::findOrFail($validated['borrower_id']);
         }
 
-        $selfiePath = $request->hasFile('selfie')
-            ? $request->file('selfie')->store(self::SELFIE_DIR, 'local')
-            : '';
-
-        $ktpPath = $request->hasFile('ktp')
-            ? $request->file('ktp')->store(self::KTP_DIR, 'local')
-            : '';
-
         return Borrower::create([
             'name' => $validated['name'],
             'whatsapp_number' => $validated['whatsapp_number'],
             'email' => $validated['email'],
             'address' => $validated['address'],
-            'selfie_path' => $selfiePath,
-            'ktp_path' => $ktpPath,
-            'is_verified' => $selfiePath !== '' && $ktpPath !== '',
+            'selfie_path' => $request->file('selfie')->store(self::SELFIE_DIR, 'local'),
+            'ktp_path' => $request->file('ktp')->store(self::KTP_DIR, 'local'),
+            'is_verified' => true,
         ]);
     }
 

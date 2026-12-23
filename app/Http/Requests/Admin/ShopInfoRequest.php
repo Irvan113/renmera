@@ -38,6 +38,7 @@ class ShopInfoRequest extends FormRequest
         };
 
         $this->merge([
+            'contact_person' => $normalize($this->input('contact_person')),
             'whatsapp_number' => $normalize($this->input('whatsapp_number')),
             // Nomor telepon hanya untuk tampilan, jadi format asli dipertahankan.
             // Instagram tanpa tanda @ (SRS 6.1-f-4).
@@ -46,14 +47,14 @@ class ShopInfoRequest extends FormRequest
     }
 
     /**
-     * SRS 6.1-f-4 & 6.1-f-5: nomor WA sesuai ketentuan, Instagram maks 30
+     * SRS 6.1-f-4 & 6.1-f-5: nomor WA dan kontak person sesuai ketentuan, Instagram maks 30
      * karakter tanpa @, syarat & ketentuan maks 2.000 karakter.
      */
     public function rules(): array
     {
         return [
             'shop_name' => ['required', 'string', 'max:100'],
-            'contact_person' => ['required', 'string', 'max:100'],
+            'contact_person' => ['required', 'string', ...ValidationRules::WHATSAPP],
             'whatsapp_number' => ['required', 'string', ...ValidationRules::WHATSAPP],
             'phone_number' => ['nullable', 'string', 'max:25'],
             'instagram_account' => ['nullable', 'string', ...ValidationRules::INSTAGRAM],
@@ -67,6 +68,8 @@ class ShopInfoRequest extends FormRequest
     public function messages(): array
     {
         return array_merge(ValidationRules::whatsappMessage(), [
+            'contact_person.required' => 'Kontak person wajib berupa nomor, misalnya 081234567890.',
+            'contact_person.regex' => 'Nomor kontak person harus diawali 08 atau 62 dan terdiri dari 10-15 digit angka.',
             'instagram_account.regex' => 'Akun Instagram hanya boleh huruf, angka, titik, dan garis bawah (maks 30, tanpa @).',
             'invoice_terms.max' => 'Syarat dan ketentuan maksimal 2.000 karakter.',
         ]);

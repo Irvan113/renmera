@@ -28,7 +28,7 @@ export default {
                 'surface-tint': '#9d4300',
                 'primary': '#9d4300',
                 'on-primary': '#ffffff',
-                'primary-container': '#f97316',
+                'primary-container': '#c2410c',
                 'on-primary-container': '#582200',
                 'inverse-primary': '#ffb690',
                 'secondary': '#565e74',
@@ -62,7 +62,7 @@ export default {
                 'surface-muted': '#F8FAFC',
                 'border-subtle': '#E2E8F0',
                 'accent-blue': '#2563EB',
-                'whatsapp-cta': '#16A34A',
+                'whatsapp-cta': '#137333',
             },
             borderRadius: {
                 'DEFAULT': '0.5rem',

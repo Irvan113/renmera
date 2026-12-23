@@ -44,6 +44,16 @@ class AuthController extends Controller
     {
         $credentials = $request->validated();
 
+        // SRS 6.2-b-5: satu akun tidak bisa aktif dua kali pada perangkat (browser)
+        // yang sama, misalnya lewat form login di tab lain yang masih terbuka.
+        if ($active = Auth::user()) {
+            throw ValidationException::withMessages([
+                'username' => $active->username === $credentials['username']
+                    ? 'Akun ini sudah aktif di perangkat ini. Muat ulang halaman untuk membuka dashboard.'
+                    : "Akun '{$active->username}' masih aktif di perangkat ini. Logout dulu sebelum masuk dengan akun lain.",
+            ]);
+        }
+
         $throttleKey = $this->throttleKey($credentials['username'], $request->ip());
 
         // SRS 5.1.2.1-4: setelah 5 kali gagal, login dikunci sementara 5 menit.

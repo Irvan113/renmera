@@ -1,12 +1,13 @@
 <template>
   <AdminLayout>
+    <Head title="Booking & Rental" />
     <div class="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-12">
       
       <!-- Top Title -->
       <div>
         <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Booking & Status Peminjaman Alat</h1>
-        <p class="text-xs text-secondary mt-0.5">
-          Pilih salah satu alat di bawah untuk membuka halaman jadwal tanggal peminjaman, perpanjangan sewa, dan daftar customer peminjam.
+        <p class="text-sm text-secondary mt-0.5">
+          Pilih salah satu alat di bawah untuk membuka halaman jadwal tanggal peminjaman, perpanjangan sewa, dan daftar peminjam.
         </p>
       </div>
 
@@ -14,12 +15,11 @@
       <div class="p-4 bg-surface-clean rounded-2xl shadow-xs border border-border-subtle/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="relative w-full sm:w-80">
           <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
-          <input 
+          <input aria-label="Cari nama atau model SKU alat" 
             v-model="search"
             @keyup.enter="handleSearch"
             type="text" 
             placeholder="Cari nama atau model SKU alat..." 
-            maxlength="50"
             class="w-full pl-10 pr-4 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle/60 focus:bg-surface-clean focus:outline-none"
           />
         </div>
@@ -28,7 +28,7 @@
           <span class="hidden md:inline text-xs text-secondary font-semibold">
             Klik pada kartu alat untuk mengelola daftar peminjam
           </span>
-          <Link
+          <Link prefetch
             href="/admin/booking/create"
             class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold shadow-sm transition-all active:scale-95 shrink-0"
           >
@@ -43,15 +43,14 @@
         <form @submit.prevent="runSearch" class="p-4 flex flex-wrap items-center gap-2">
           <div class="relative w-full sm:w-80">
             <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
-            <input 
+            <input aria-label="Cari booking: ID atau nama peminjam" 
               v-model="bookingSearch"
               type="text" 
               placeholder="Cari booking: ID atau nama peminjam..." 
-              maxlength="50"
               class="w-full pl-10 pr-4 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle/60 focus:bg-surface-clean focus:outline-none"
             />
           </div>
-          <input
+          <input aria-label="Booking yang sedang berjalan pada tanggal ini"
             v-model="bookingDate"
             type="date"
             class="px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle/60 focus:bg-surface-clean focus:outline-none"
@@ -83,26 +82,26 @@
             >
               <div class="flex flex-col gap-1 min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-mono text-[11px] font-bold text-primary">{{ booking.id }}</span>
+                  <span class="font-mono text-[12px] font-bold text-primary">{{ booking.id }}</span>
                   <span class="font-bold text-sm text-on-surface">{{ booking.borrower_name }}</span>
-                  <span class="text-[11px] text-secondary">{{ booking.whatsapp_number }}</span>
+                  <span class="text-[12px] text-secondary">{{ booking.whatsapp_number }}</span>
                   <span
                     v-for="status in booking.statuses"
                     :key="status"
-                    class="px-2 py-0.5 rounded-full bg-surface-muted text-secondary text-[10px] font-bold"
+                    class="px-2 py-0.5 rounded-full bg-surface-muted text-secondary text-[12px] font-bold"
                   >
                     {{ status }}
                   </span>
                 </div>
-                <span class="text-[11px] text-secondary">
+                <span class="text-[12px] text-secondary">
                   {{ booking.products.map(p => `${p.name} x${p.quantity}`).join(' • ') }}
                 </span>
-                <span class="text-[11px] text-secondary flex items-center gap-1">
+                <span class="text-[12px] text-secondary flex items-center gap-1">
                   <span class="material-symbols-outlined text-[14px] text-tertiary">calendar_clock</span>
                   {{ formatDateTime(booking.start_date) }} s/d {{ formatDateTime(booking.end_date) }}
                 </span>
               </div>
-              <Link
+              <Link prefetch
                 :href="bookingUrl(booking)"
                 class="px-3 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all active:scale-95 shrink-0"
               >
@@ -110,12 +109,12 @@
               </Link>
             </div>
           </div>
-          <p v-else class="p-4 border-t border-border-subtle/50 text-xs text-secondary text-center">Data tidak ditemukan.</p>
+          <p v-else class="p-4 border-t border-border-subtle/50 text-sm text-secondary text-center">Data tidak ditemukan.</p>
 
           <div v-if="booking_results.last_page > 1" class="p-4 border-t border-border-subtle/50 flex items-center justify-between">
             <span class="text-xs text-secondary">Halaman {{ booking_results.current_page }} dari {{ booking_results.last_page }} ({{ booking_results.total }} booking)</span>
             <div class="flex items-center gap-1">
-              <Link
+              <Link prefetch
                 v-for="(link, i) in booking_results.links"
                 :key="i"
                 :href="link.url || '#'"
@@ -147,14 +146,14 @@
           >
             <div class="flex flex-col gap-1 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="font-mono text-[11px] font-bold text-primary">{{ group.booking_code }}</span>
+                <span class="font-mono text-[12px] font-bold text-primary">{{ group.booking_code }}</span>
                 <span class="font-bold text-sm text-on-surface">{{ group.borrower_name }}</span>
-                <span class="text-[11px] text-secondary">{{ group.whatsapp_number }}</span>
+                <span class="text-[12px] text-secondary">{{ group.whatsapp_number }}</span>
               </div>
-              <span class="text-[11px] text-secondary">
+              <span class="text-[12px] text-secondary">
                 {{ group.products.map(p => `${p.name} x${p.quantity}`).join(' • ') }}
               </span>
-              <span class="text-[11px] text-secondary flex items-center gap-1">
+              <span class="text-[12px] text-secondary flex items-center gap-1">
                 <span class="material-symbols-outlined text-[14px] text-tertiary">calendar_clock</span>
                 {{ formatDateTime(group.start_date) }} s/d {{ formatDateTime(group.end_date) }}
               </span>
@@ -162,10 +161,10 @@
 
             <div class="flex items-center justify-between lg:justify-end gap-4 shrink-0">
               <div class="flex flex-col text-right">
-                <span class="text-[10px] uppercase tracking-wider text-secondary font-bold">{{ group.total_units }} Unit</span>
+                <span class="text-[12px] uppercase tracking-wider text-secondary font-bold">{{ group.total_units }} Unit</span>
                 <span class="font-bold text-sm text-on-surface tabular-nums">{{ formatCurrency(group.total_amount) }}</span>
               </div>
-              <Link
+              <Link prefetch
                 :href="`/admin/booking/batch/${group.booking_code}`"
                 class="px-3 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold transition-all active:scale-95"
               >
@@ -176,7 +175,7 @@
         </div>
       </section>
 
-      <!-- Grid Peralatan yang Dikelola Jadwalnya -->
+      <!-- Grid Alat yang Dikelola Jadwalnya -->
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
         <div 
           v-for="item in products.data" 
@@ -191,22 +190,22 @@
               :alt="item.name" 
               class="w-full h-full object-contain group-hover:scale-105 transition-transform" 
             />
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-clean/90 text-on-surface text-[10px] font-bold">
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-surface-clean/90 text-on-surface text-[12px] font-bold">
               {{ item.category?.name }}
             </span>
             <span 
-              class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold"
+              class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[12px] font-bold"
               :class="item.pending_borrowers_count > 0 ? 'bg-primary-fixed text-on-primary-fixed' : (item.active_borrowers_count > 0 ? 'bg-primary-fixed text-primary' : 'bg-whatsapp-cta/15 text-whatsapp-cta')"
             >
               <template v-if="item.pending_borrowers_count > 0">{{ item.pending_borrowers_count }} Menunggu ACC</template>
               <template v-else-if="item.active_borrowers_count > 0">{{ item.active_borrowers_count }} Peminjam Aktif</template>
-              <template v-else>Ready di Rak</template>
+              <template v-else>Tersedia di Rak</template>
             </span>
           </div>
 
           <!-- Title & Action -->
           <div class="flex flex-col gap-1">
-            <span class="text-[11px] text-secondary font-mono">{{ item.model_code || 'SKU' }}</span>
+            <span class="text-[12px] text-secondary font-mono">{{ item.model_code || 'SKU' }}</span>
             <h3 class="font-bold text-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors">
               {{ item.name }}
             </h3>
@@ -215,10 +214,10 @@
           <!-- Bottom Button -->
           <div class="pt-2 border-t border-border-subtle/50 flex items-center justify-between text-xs">
             <span class="text-secondary">Stok: <strong>{{ item.total_stock }} Unit</strong></span>
-            <span class="text-primary font-bold flex items-center gap-0.5">
+            <Link prefetch :href="`/admin/booking/gear/${item.id}`" @click.stop class="text-primary font-bold flex items-center gap-0.5 hover:underline">
               <span>Kelola Peminjam</span>
               <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-            </span>
+            </Link>
           </div>
         </div>
       </div>
@@ -227,7 +226,7 @@
       <div v-if="products.links && products.links.length > 3" class="p-4 border-t border-border-subtle/50 flex items-center justify-between">
         <span class="text-xs text-secondary">Halaman {{ products.current_page }} dari {{ products.last_page }}</span>
         <div class="flex items-center gap-1">
-          <Link 
+          <Link prefetch
             v-for="(link, i) in products.links" 
             :key="i"
             :href="link.url || '#'" 
@@ -244,7 +243,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
 

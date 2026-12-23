@@ -29,6 +29,7 @@ class MediaCmsController extends Controller
         'sort_order.min' => 'Urutan minimal 1.',
         'sort_order.max' => 'Urutan maksimal 999.',
         'sort_order.unique' => 'Urutan ini sudah dipakai slide lain.',
+        'image.required_without' => 'Gambar banner wajib diunggah.',
         'image.image' => 'Berkas harus berupa gambar.',
         'image.mimes' => 'Foto harus berformat .jpg, .jpeg, atau .png.',
         'image.max' => 'Ukuran foto maksimal 5 MB.',
@@ -161,18 +162,14 @@ class MediaCmsController extends Controller
     }
 
     /**
-     * Ganti Foto Banner (Slot Tunggal - 1 Foto)
-     * Mengganti banner lama secara langsung
+     * Simpan atau ganti banner (slot tunggal). Banner hanya berupa gambar, tanpa
+     * data teks (SRS 6.1-f-2).
      */
     public function updateBanner(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:255'],
-            'subtitle' => ['nullable', 'string'],
-            'button_text' => ['nullable', 'string'],
-            'button_url' => ['nullable', 'string'],
-            'image' => ['nullable', ...ValidationRules::IMAGE],
-            'image_url' => ['nullable', 'string'],
+            'image' => ['nullable', 'required_without:image_url', ...ValidationRules::IMAGE],
+            'image_url' => ['nullable', 'string', 'max:255'],
         ], self::MESSAGES);
 
         $imagePath = $validated['image_url'] ?? null;
@@ -181,38 +178,36 @@ class MediaCmsController extends Controller
             $imagePath = Storage::url($path);
         }
 
-        $banner = Banner::first();
-        if (!$banner) {
-            $banner = new Banner();
-        }
-
+        // Kolom title pada tabel banners wajib terisi, jadi diisi teks kosong.
+        $banner = Banner::first() ?? new Banner(['title' => '']);
         $oldImagePath = $banner->image_path;
 
-        if ($imagePath) {
-            $banner->image_path = $imagePath;
-        }
+        $banner->fill(['image_path' => $imagePath, 'is_active' => true])->save();
 
-        if (!empty($validated['title'])) {
-            $banner->title = $validated['title'];
-        }
-        if (!empty($validated['subtitle'])) {
-            $banner->subtitle = $validated['subtitle'];
-        }
-        if (!empty($validated['button_text'])) {
-            $banner->button_text = $validated['button_text'];
-        }
-        if (!empty($validated['button_url'])) {
-            $banner->button_url = $validated['button_url'];
-        }
-
-        $banner->is_active = true;
-        $banner->save();
-
-        if ($imagePath && $oldImagePath && $oldImagePath !== $imagePath) {
+        if ($oldImagePath && $oldImagePath !== $imagePath) {
             MediaFile::delete($oldImagePath, 'banners');
         }
 
-        return back()->with('success', 'Foto banner utama berhasil diganti.');
+        return back()->with('success', $oldImagePath ? 'Banner berhasil diganti.' : 'Banner berhasil ditambahkan.');
+    }
+
+    /**
+     * Hapus banner (SRS 4.3.13). Tanpa banner, bagiannya tidak tampil di katalog.
+     */
+    public function destroyBanner(): RedirectResponse
+    {
+        $banners = Banner::all();
+
+        if ($banners->isEmpty()) {
+            return back()->with('error', 'Belum ada banner yang bisa dihapus.');
+        }
+
+        foreach ($banners as $banner) {
+            $banner->delete();
+            MediaFile::delete($banner->image_path, 'banners');
+        }
+
+        return back()->with('success', 'Banner berhasil dihapus dan tidak tampil lagi di katalog.');
     }
 
     /**

@@ -1,12 +1,13 @@
 <template>
   <AdminLayout>
+    <Head title="Partnership" />
     <div class="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-12">
       
       <!-- Top Title -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Partnership & Brand Studio</h1>
-          <p class="text-xs text-secondary mt-0.5">
+          <p class="text-sm text-secondary mt-0.5">
             Maksimal 20 partnership. Semakin banyak logo yang ditambahkan, ukuran logo di footer etalase publik akan otomatis mengecil secara proporsional.
           </p>
         </div>
@@ -28,8 +29,8 @@
 
           <form @submit.prevent="submit" class="flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nama Brand / Partner *</label>
-              <input 
+              <label for="partnerships-1" class="text-xs font-semibold text-on-surface">Nama Brand / Partner *</label>
+              <input id="partnerships-1" 
                 v-model="form.name"
                 type="text" 
                 required
@@ -40,15 +41,15 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">{{ editing ? 'Ganti Logo (kosongkan bila tidak diganti)' : 'Logo Partner (File / Storage) *' }}</label>
-              <input 
+              <label for="partnerships-2" class="text-xs font-semibold text-on-surface">{{ editing ? 'Ganti Logo (kosongkan bila tidak diganti)' : 'Logo Partner (File / Storage) *' }}</label>
+              <input id="partnerships-2" 
                 :key="fileKey"
                 type="file" 
                 accept="image/*"
                 @change="e => form.logo = e.target.files[0]"
                 class="block w-full text-xs text-secondary file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-surface-clean file:text-primary hover:file:bg-surface-container cursor-pointer p-1 rounded-xl bg-surface-muted border border-border-subtle"
               />
-              <input 
+              <input aria-label="Atau path/URL storage (misal: /storage/partnerships/sony.svg)" 
                 v-model="form.logo_url"
                 type="text" 
                 placeholder="Atau path/URL storage (misal: /storage/partnerships/sony.svg)"
@@ -59,8 +60,8 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Follow-up Link (Website / Medsos)</label>
-              <input 
+              <label for="partnerships-3" class="text-xs font-semibold text-on-surface">Follow-up Link (Website / Medsos)</label>
+              <input id="partnerships-3" 
                 v-model="form.target_url"
                 type="url" 
                 placeholder="https://sony.com atau https://instagram.com/..."
@@ -109,7 +110,7 @@
                   <a 
                     :href="p.target_url || '#'" 
                     target="_blank" 
-                    class="text-[11px] text-accent-blue hover:underline truncate max-w-xs"
+                    class="text-[12px] text-accent-blue hover:underline truncate max-w-xs"
                   >
                     {{ p.target_url || 'Tidak ada link' }}
                   </a>
@@ -121,7 +122,7 @@
                   type="button" 
                   @click="editPartner(p)"
                   class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
-                  title="Ubah Partner"
+                  title="Ubah Partner" aria-label="Ubah Partner"
                 >
                   <span class="material-symbols-outlined text-[18px]">edit</span>
                 </button>
@@ -129,7 +130,7 @@
                   type="button" 
                   @click="deletePartner(p)"
                   class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
-                  title="Hapus Logo"
+                  title="Hapus Logo" aria-label="Hapus Logo"
                 >
                   <span class="material-symbols-outlined text-[18px]">delete</span>
                 </button>
@@ -137,7 +138,7 @@
             </div>
           </div>
 
-          <p v-else class="text-xs text-secondary p-6 text-center">
+          <p v-else class="text-sm text-secondary p-6 text-center">
             Belum ada logo partnership yang diunggah.
           </p>
         </div>
@@ -148,8 +149,11 @@
 
 <script setup>
 import { ref } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   partnerships: {
@@ -202,8 +206,8 @@ const submit = () => {
   });
 };
 
-const deletePartner = (p) => {
-  if (confirm(`Hapus partner '${p.name}'?`)) {
+const deletePartner = async (p) => {
+  if (await confirmAction(`Hapus partner '${p.name}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/partnership/${p.id}`, {
       onSuccess: () => editing.value?.id === p.id && resetForm(),
     });

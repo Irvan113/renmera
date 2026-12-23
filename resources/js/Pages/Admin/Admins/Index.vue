@@ -1,11 +1,12 @@
 <template>
   <AdminLayout>
+    <Head title="Kelola Admin" />
     <div class="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-12">
       
       <!-- Top Title -->
       <div>
         <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Akun Admin</h1>
-        <p class="text-xs text-secondary mt-0.5">
+        <p class="text-sm text-secondary mt-0.5">
           Manajemen kredensial username dan password staf operasional studio CinemaGear.
         </p>
       </div>
@@ -21,8 +22,8 @@
 
           <form @submit.prevent="submit" class="flex flex-col gap-3.5">
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface">Nama Lengkap *</label>
-              <input 
+              <label for="admins-1" class="text-xs font-semibold text-on-surface">Nama Lengkap *</label>
+              <input id="admins-1" 
                 v-model="form.name"
                 type="text" 
                 required
@@ -33,8 +34,8 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface">Username *</label>
-              <input 
+              <label for="admins-2" class="text-xs font-semibold text-on-surface">Username *</label>
+              <input id="admins-2" 
                 v-model="form.username"
                 type="text" 
                 required
@@ -45,8 +46,8 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface">Email Staf *</label>
-              <input 
+              <label for="admins-3" class="text-xs font-semibold text-on-surface">Email Staf *</label>
+              <input id="admins-3" 
                 v-model="form.email"
                 type="email" 
                 required
@@ -57,8 +58,8 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface">{{ editing ? 'Password Baru (kosongkan bila tidak diganti)' : 'Password *' }}</label>
-              <input 
+              <label for="admins-4" class="text-xs font-semibold text-on-surface">{{ editing ? 'Password Baru (kosongkan bila tidak diganti)' : 'Password *' }}</label>
+              <input id="admins-4" 
                 v-model="form.password"
                 type="password" 
                 :required="!editing"
@@ -71,14 +72,14 @@
             </div>
 
             <div v-if="!editing" class="flex flex-col gap-1">
-              <label class="text-xs font-semibold text-on-surface">Peran (Role)</label>
-              <input 
+              <label for="admins-5" class="text-xs font-semibold text-on-surface">Peran (Role)</label>
+              <input id="admins-5" 
                 :value="'Staf Admin Operasional (otomatis)'"
                 type="text"
                 readonly
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-secondary border border-border-subtle cursor-not-allowed"
               />
-              <span class="text-[10px] text-secondary">Akun baru selalu berrole admin dan tidak dapat dipilih manual.</span>
+              <span class="text-[12px] text-secondary">Akun baru selalu berrole admin dan tidak dapat dipilih manual.</span>
             </div>
 
             <p v-if="!editing && adminCount >= maxAdmins" class="text-xs text-error font-semibold">
@@ -124,25 +125,25 @@
                   <div class="flex items-center gap-2">
                     <span class="font-bold text-xs text-on-surface">{{ u.name }}</span>
                     <span 
-                      class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                      class="px-2 py-0.5 rounded-full text-[12px] font-bold uppercase"
                       :class="u.role === 'superadmin' ? 'bg-primary-container text-on-primary' : 'bg-surface-muted text-secondary'"
                     >
                       {{ u.role }}
                     </span>
                   </div>
-                  <span class="text-[11px] text-secondary font-mono">{{ u.username }} • {{ u.email }}</span>
+                  <span class="text-[12px] text-secondary font-mono">{{ u.username }} • {{ u.email }}</span>
                 </div>
               </div>
 
               <!-- Ubah & Hapus (akun sendiri tidak bisa dihapus) -->
               <div class="flex items-center gap-1">
-                <span v-if="isSelf(u)" class="text-[10px] text-secondary font-semibold italic">Akun Anda</span>
+                <span v-if="isSelf(u)" class="text-[12px] text-secondary font-semibold italic">Akun Anda</span>
                 <button 
                   v-if="u.role !== 'superadmin' || isSelf(u)"
                   type="button" 
                   @click="editAdmin(u)"
                   class="p-1.5 rounded-lg text-secondary hover:text-primary transition-colors"
-                  title="Ubah Akun"
+                  title="Ubah Akun" aria-label="Ubah Akun"
                 >
                   <span class="material-symbols-outlined text-[18px]">edit</span>
                 </button>
@@ -151,7 +152,7 @@
                   type="button" 
                   @click="deleteAdmin(u)"
                   class="p-1.5 rounded-lg text-secondary hover:text-error hover:bg-error-container/40 transition-colors"
-                  title="Hapus Akun"
+                  title="Hapus Akun" aria-label="Hapus Akun"
                 >
                   <span class="material-symbols-outlined text-[18px]">delete</span>
                 </button>
@@ -166,8 +167,11 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { useForm, usePage, router } from '@inertiajs/vue3';
+import { Head, useForm, usePage, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   admins: {
@@ -225,8 +229,8 @@ const submit = () => {
   });
 };
 
-const deleteAdmin = (u) => {
-  if (confirm(`Hapus akun admin '${u.username}'?`)) {
+const deleteAdmin = async (u) => {
+  if (await confirmAction(`Hapus akun admin '${u.username}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/kelola-admin/${u.id}`, {
       onSuccess: () => editing.value?.id === u.id && resetForm(),
     });

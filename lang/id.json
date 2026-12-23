@@ -1,0 +1,13 @@
+{
+    "Forbidden": "Akses Ditolak",
+    "Not Found": "Halaman Tidak Ditemukan",
+    "Page Expired": "Sesi Halaman Berakhir, Silakan Muat Ulang",
+    "Payment Required": "Pembayaran Diperlukan",
+    "Server Error": "Terjadi Kesalahan pada Server",
+    "Service Unavailable": "Layanan Sedang Tidak Tersedia",
+    "Too Many Requests": "Terlalu Banyak Permintaan",
+    "Unauthorized": "Anda Belum Login",
+    "The given data was invalid.": "Data yang diisi tidak valid.",
+    "(and :count more error)": "(dan :count kesalahan lainnya)",
+    "(and :count more errors)": "(dan :count kesalahan lainnya)"
+}

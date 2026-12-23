@@ -1,11 +1,12 @@
 <template>
   <AdminLayout>
+    <Head title="Info Toko" />
     <div class="flex flex-col gap-8 w-full max-w-4xl mx-auto pb-12">
 
       <!-- Top Title -->
       <div>
         <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Info Toko</h1>
-        <p class="text-xs text-secondary mt-0.5">
+        <p class="text-sm text-secondary mt-0.5">
           Atur kontak person, nomor WhatsApp, Instagram, alamat, dan jam operasional toko. Perubahan langsung berlaku di header, footer katalog, invoice, dan WhatsApp.
         </p>
       </div>
@@ -20,8 +21,8 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nama Toko *</label>
-              <input
+              <label for="shopinfo-1" class="text-xs font-semibold text-on-surface">Nama Toko *</label>
+              <input id="shopinfo-1"
                 v-model="form.shop_name"
                 type="text"
                 required
@@ -31,20 +32,20 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Contact Person *</label>
-              <input
+              <label for="shopinfo-2" class="text-xs font-semibold text-on-surface">Nomor Kontak Person *</label>
+              <input id="shopinfo-2"
                 v-model="form.contact_person"
                 type="text"
                 required
-                placeholder="Nama admin yang bisa dihubungi"
+                placeholder="081234567890"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
               <span v-if="form.errors.contact_person" class="text-xs text-error">{{ form.errors.contact_person }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nomor WhatsApp Tujuan Pemesanan *</label>
-              <input
+              <label for="shopinfo-3" class="text-xs font-semibold text-on-surface">Nomor WhatsApp Tujuan Pemesanan *</label>
+              <input id="shopinfo-3"
                 v-model="form.whatsapp_number"
                 type="text"
                 required
@@ -52,38 +53,40 @@
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
               <span v-if="form.errors.whatsapp_number" class="text-xs text-error">{{ form.errors.whatsapp_number }}</span>
-              <span class="text-[11px] text-secondary leading-relaxed">
+              <span class="text-[12px] text-secondary leading-relaxed">
                 Nomor ini dipakai tombol <strong>Kirim via WhatsApp</strong> dan <strong>Salin Daftar Keranjang</strong> di halaman keranjang pengunjung.
                 Boleh ditulis dengan spasi/tanda hubung; sistem otomatis merapikannya.
               </span>
-              <span v-if="normalizedWa" class="text-[11px] text-whatsapp-cta font-semibold break-all">
+              <span v-if="normalizedWa" class="text-[12px] text-whatsapp-cta font-semibold break-all">
                 Tautan aktif: https://wa.me/{{ normalizedWa }}
               </span>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nomor Telepon Display</label>
-              <input
+              <label for="shopinfo-4" class="text-xs font-semibold text-on-surface">Nomor Telepon Display</label>
+              <input id="shopinfo-4"
                 v-model="form.phone_number"
                 type="text"
                 placeholder="+62 812-3456-7890"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.phone_number" class="text-xs text-error">{{ form.errors.phone_number }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Akun Instagram</label>
-              <input
+              <label for="shopinfo-5" class="text-xs font-semibold text-on-surface">Akun Instagram</label>
+              <input id="shopinfo-5"
                 v-model="form.instagram_account"
                 type="text"
                 placeholder="@cinemagear.rental"
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
+              <span v-if="form.errors.instagram_account" class="text-xs text-error">{{ form.errors.instagram_account }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Jam Operasional *</label>
-              <input
+              <label for="shopinfo-6" class="text-xs font-semibold text-on-surface">Jam Operasional *</label>
+              <input id="shopinfo-6"
                 v-model="form.operational_hours"
                 type="text"
                 required
@@ -95,8 +98,8 @@
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-on-surface">Alamat Toko *</label>
-            <textarea
+            <label for="shopinfo-7" class="text-xs font-semibold text-on-surface">Alamat Toko *</label>
+            <textarea id="shopinfo-7"
               v-model="form.address"
               rows="2"
               required
@@ -106,18 +109,19 @@
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-on-surface">Deskripsi Singkat Toko</label>
-            <textarea
+            <label for="shopinfo-8" class="text-xs font-semibold text-on-surface">Deskripsi Singkat Toko</label>
+            <textarea id="shopinfo-8"
               v-model="form.shop_description"
               rows="2"
               placeholder="Deskripsi yang tampil di footer katalog..."
               class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none leading-relaxed"
             ></textarea>
+            <span v-if="form.errors.shop_description" class="text-xs text-error">{{ form.errors.shop_description }}</span>
           </div>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-on-surface">Syarat & Ketentuan Invoice</label>
-            <textarea
+            <label for="shopinfo-9" class="text-xs font-semibold text-on-surface">Syarat & Ketentuan Invoice</label>
+            <textarea id="shopinfo-9"
               v-model="form.invoice_terms"
               rows="4"
               maxlength="2000"
@@ -125,7 +129,7 @@
               class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none leading-relaxed"
             ></textarea>
             <span v-if="form.errors.invoice_terms" class="text-xs text-error">{{ form.errors.invoice_terms }}</span>
-            <span class="text-[11px] text-secondary">{{ (form.invoice_terms || '').length }} / 2000 karakter</span>
+            <span class="text-[12px] text-secondary">{{ (form.invoice_terms || '').length }} / 2000 karakter</span>
           </div>
 
           <div class="flex justify-end pt-2 border-t border-border-subtle/50">
@@ -153,7 +157,7 @@
             </div>
             <div class="flex items-start gap-2 text-secondary">
               <span class="material-symbols-outlined text-[18px] text-primary shrink-0">person</span>
-              <span>Contact Person: <strong class="text-on-surface">{{ form.contact_person || '-' }}</strong></span>
+              <span>Kontak Person: <strong class="text-on-surface">{{ form.contact_person || '-' }}</strong></span>
             </div>
             <div class="flex items-start gap-2 text-secondary">
               <span class="material-symbols-outlined text-[18px] text-whatsapp-cta shrink-0">chat</span>
@@ -180,7 +184,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 
 const props = defineProps({

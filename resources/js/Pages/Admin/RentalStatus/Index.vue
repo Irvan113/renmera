@@ -1,9 +1,10 @@
 <template>
   <AdminLayout>
+    <Head title="Status Penyewaan Alat" />
     <div class="flex flex-col gap-6 w-full max-w-7xl mx-auto pb-12">
       <div>
         <h1 class="font-headline-lg text-xl font-bold text-on-surface">Status Penyewaan Alat</h1>
-        <p class="text-xs text-secondary mt-0.5">
+        <p class="text-sm text-secondary mt-0.5">
           Seluruh alat beserta peminjam, tanggal mulai, dan tanggal selesainya.
         </p>
       </div>
@@ -25,7 +26,7 @@
 
         <div class="relative w-full sm:w-80">
           <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
-          <input
+          <input aria-label="Cari nama alat atau peminjam"
             v-model="search"
             type="text"
             placeholder="Cari nama alat atau peminjam..."
@@ -48,39 +49,39 @@
             <tbody class="divide-y divide-border-subtle/40">
               <tr v-for="product in shownProducts" :key="product.id" class="hover:bg-surface-muted/40 transition-colors">
                 <td class="py-3 px-4">
-                  <Link :href="`/admin/booking/gear/${product.id}`" class="flex items-center gap-3">
+                  <Link prefetch :href="`/admin/booking/gear/${product.id}`" class="flex items-center gap-3">
                     <img v-if="product.image" :src="product.image" :alt="product.name" class="w-10 h-10 rounded-lg object-cover bg-surface-muted shrink-0" />
                     <span class="flex flex-col">
                       <span class="font-bold text-on-surface hover:text-primary transition-colors">{{ product.name }}</span>
-                      <span class="text-[11px] text-secondary">{{ product.category }} • {{ product.model_code || 'SKU' }}</span>
+                      <span class="text-[12px] text-secondary">{{ product.category }} • {{ product.model_code || 'SKU' }}</span>
                     </span>
                   </Link>
                 </td>
                 <td class="py-3 px-4">
                   <span
-                    class="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
+                    class="px-2.5 py-0.5 rounded-full text-[12px] font-bold"
                     :class="product.rented_units > 0 ? 'bg-primary-fixed text-primary' : 'bg-whatsapp-cta/15 text-whatsapp-cta'"
                   >
                     {{ product.rented_units > 0 ? 'Disewa' : 'Tidak Disewa' }}
                   </span>
-                  <p class="text-[11px] text-secondary mt-1">{{ product.rented_units }} dari {{ product.total_stock }} unit disewa</p>
+                  <p class="text-[12px] text-secondary mt-1">{{ product.rented_units }} dari {{ product.total_stock }} unit disewa</p>
                 </td>
                 <td class="py-3 px-4">
                   <div v-if="product.rentals.length > 0" class="flex flex-col gap-2">
                     <div v-for="rental in product.rentals" :key="rental.id" class="flex flex-col gap-1">
                       <div class="flex items-center gap-2 flex-wrap">
-                        <Link
+                        <Link prefetch
                           :href="rental.booking_code ? `/admin/booking/batch/${rental.booking_code}` : `/admin/booking/gear/${product.id}`"
                           class="font-bold text-on-surface hover:text-primary transition-colors"
                         >
                           {{ rental.borrower_name }}
                         </Link>
-                        <span class="text-[11px] text-secondary">{{ rental.quantity }} unit</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" :class="states[rental.state].class">
+                        <span class="text-[12px] text-secondary">{{ rental.quantity }} unit</span>
+                        <span class="px-2 py-0.5 rounded-full text-[12px] font-bold" :class="states[rental.state].class">
                           {{ states[rental.state].label }}
                         </span>
                       </div>
-                      <span class="text-[11px] text-secondary">{{ formatDateTime(rental.start_date) }} s/d {{ formatDateTime(rental.end_date) }}</span>
+                      <span class="text-[12px] text-secondary">{{ formatDateTime(rental.start_date) }} s/d {{ formatDateTime(rental.end_date) }}</span>
                     </div>
                   </div>
                   <span v-else class="text-secondary">-</span>
@@ -90,7 +91,7 @@
           </table>
         </div>
 
-        <p v-if="shownProducts.length === 0" class="text-xs text-secondary p-8 text-center">Data tidak ditemukan.</p>
+        <p v-if="shownProducts.length === 0" class="text-sm text-secondary p-8 text-center">Data tidak ditemukan.</p>
       </div>
     </div>
   </AdminLayout>
@@ -98,7 +99,7 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 
 const props = defineProps({

@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-screen bg-surface flex items-center justify-center p-4 font-sans text-on-surface">
+    <Head title="Masuk Admin" />
     <div class="w-full max-w-md bg-surface-clean rounded-2xl shadow-xl border border-border-subtle p-8 flex flex-col gap-6">
       
       <!-- Brand Header -->
@@ -10,8 +11,8 @@
         <h1 class="font-headline-sm text-xl font-bold text-on-surface mt-1">
           CinemaGear Central
         </h1>
-        <p class="text-xs text-secondary">
-          Silakan masuk dengan akun Superadmin Anda untuk mengakses dashboard operasional studio.
+        <p class="text-sm text-secondary">
+          Silakan masuk dengan akun admin Anda untuk membuka panel admin.
         </p>
       </div>
 
@@ -19,6 +20,7 @@
       <div 
         v-if="form.errors.username || form.errors.password"
         class="p-3.5 rounded-xl bg-error-container text-error text-xs font-semibold flex items-center gap-2 border border-error/30"
+        role="alert"
       >
         <span class="material-symbols-outlined text-[18px]">error</span>
         <span>{{ form.errors.username || form.errors.password }}</span>
@@ -29,10 +31,10 @@
         
         <!-- Username -->
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-semibold text-on-surface">Username Superadmin</label>
+          <label for="auth-login-1" class="text-xs font-semibold text-on-surface">Username</label>
           <div class="relative flex items-center">
             <span class="material-symbols-outlined absolute left-3.5 text-secondary text-[18px]">person</span>
-            <input 
+            <input id="auth-login-1" 
               v-model="form.username"
               type="text" 
               required
@@ -45,10 +47,10 @@
 
         <!-- Password -->
         <div class="flex flex-col gap-1.5">
-          <label class="text-xs font-semibold text-on-surface">Password</label>
+          <label for="auth-login-2" class="text-xs font-semibold text-on-surface">Password</label>
           <div class="relative flex items-center">
             <span class="material-symbols-outlined absolute left-3.5 text-secondary text-[18px]">lock</span>
-            <input 
+            <input id="auth-login-2" 
               v-model="form.password"
               :type="showPassword ? 'text' : 'password'" 
               required
@@ -58,6 +60,7 @@
             <button 
               type="button" 
               @click="showPassword = !showPassword"
+              :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
               class="absolute right-3 text-secondary hover:text-on-surface"
             >
               <span class="material-symbols-outlined text-[18px]">
@@ -88,7 +91,7 @@
       </form>
 
       <div class="text-center">
-        <Link href="/" class="text-xs text-secondary hover:text-on-surface font-semibold inline-flex items-center gap-1">
+        <Link prefetch href="/" class="text-xs text-secondary hover:text-on-surface font-semibold inline-flex items-center gap-1">
           <span class="material-symbols-outlined text-[14px]">arrow_back</span>
           <span>Kembali ke Katalog Publik</span>
         </Link>
@@ -99,7 +102,7 @@
 
 <script setup>
 import { ref } from 'vue';
-import { useForm, Link } from '@inertiajs/vue3';
+import { Head, useForm, Link } from '@inertiajs/vue3';
 
 const showPassword = ref(false);
 

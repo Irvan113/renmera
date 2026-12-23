@@ -86,7 +86,7 @@
     <thead>
         <tr>
             <th width="6%" class="center">No</th>
-            <th width="34%">Nama Peralatan</th>
+            <th width="34%">Nama Alat</th>
             <th width="14%">Durasi</th>
             <th width="10%" class="center">Jumlah</th>
             <th width="14%" class="right">Harga/Hari</th>
@@ -135,6 +135,12 @@
         <td class="muted">Durasi Sewa</td>
         <td class="right">{{ $days }} hari</td>
     </tr>
+    @if (($discount ?? 0) > 0)
+    <tr>
+        <td class="muted">Potongan Promo (perkiraan)</td>
+        <td class="right">- {{ $rupiah($discount) }}</td>
+    </tr>
+    @endif
     <tr class="total-row">
         <td>Total Estimasi</td>
         <td class="right">{{ $rupiah($total) }}</td>

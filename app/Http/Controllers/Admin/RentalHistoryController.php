@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Rental;
+use App\Services\InvoiceService;
 use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -17,7 +18,7 @@ class RentalHistoryController extends Controller
      */
     public function index(Request $request): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        ValidationRules::validateSearch($request);
 
         $search = $request->query('search');
         $date = $request->query('date');
@@ -50,6 +51,31 @@ class RentalHistoryController extends Controller
                 'search' => $search,
                 'date' => $date,
             ],
+        ]);
+    }
+
+    /**
+     * Detail satu peminjaman pada riwayat. Halaman ini hanya untuk dilihat.
+     */
+    public function show(Rental $rental, InvoiceService $invoiceService): Response
+    {
+        abort_unless(in_array($rental->status, ['completed', 'cancelled'], true), 404);
+
+        $rental->load([
+            'borrower',
+            'product.category',
+            'product.primaryImage',
+            'creator:id,name',
+            'extensions.approver:id,name',
+            'statusLogs' => fn ($q) => $q->reorder()->oldest()->oldest('id'),
+            'statusLogs.user:id,name',
+            'statusLogs.product:id,name',
+        ]);
+
+        return Inertia::render('Admin/History/Show', [
+            'rental' => $rental,
+            'rental_days' => Rental::rentalDays($rental->start_date, $rental->end_date),
+            'invoice' => $invoiceService->findForRental($rental)?->only(['id', 'invoice_number', 'total_amount', 'payment_status']),
         ]);
     }
 }

@@ -1,10 +1,11 @@
 <template>
   <AdminLayout>
+    <Head :title="`Jadwal ${gear.name}`" />
     <div class="flex flex-col gap-6 w-full max-w-6xl mx-auto pb-12">
       
       <!-- Top Bar: Back Button & Judul Nama Alat -->
       <div class="flex items-center gap-3">
-        <Link href="/admin/booking" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
+        <Link prefetch aria-label="Kembali" href="/admin/booking" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
           <span class="material-symbols-outlined text-[20px]">arrow_back</span>
         </Link>
         <div>
@@ -12,7 +13,7 @@
           <h1 class="font-headline-lg text-2xl font-bold text-on-surface">
             {{ gear.name }}
           </h1>
-          <p class="text-xs text-secondary mt-0.5">
+          <p class="text-sm text-secondary mt-0.5">
             {{ gear.brand }} • {{ gear.category?.name }} • SKU: {{ gear.model_code || 'CG-ITEM' }}
           </p>
         </div>
@@ -58,12 +59,11 @@
         <!-- Sisi Tengah: Fitur Pencarian -->
         <div class="relative flex-1 max-w-md">
           <span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-secondary text-[18px]">search</span>
-          <input 
+          <input aria-label="Cari nama peminjam atau no WA" 
             v-model="search"
             @keyup.enter="handleSearch"
             type="text" 
             placeholder="Cari nama peminjam atau no WA..." 
-            maxlength="50"
             class="w-full h-10 pl-10 pr-4 rounded-xl bg-surface-muted text-xs text-on-surface placeholder:text-secondary focus:bg-surface-clean focus:outline-none border border-border-subtle/60"
           />
         </div>
@@ -82,7 +82,7 @@
       <!-- LIST CUSTOMER-CUSTOMER YANG MEMINJAM ALAT TERSEBUT -->
       <div class="flex flex-col gap-3">
         <div class="flex items-center justify-between text-xs text-secondary px-2">
-          <span class="font-bold uppercase tracking-wider text-on-surface">Daftar Customer Peminjam</span>
+          <span class="font-bold uppercase tracking-wider text-on-surface">Daftar Peminjam</span>
           <span>Ubah status menjadi Selesai setelah alat dikembalikan</span>
         </div>
 
@@ -107,12 +107,12 @@
                 </span>
                 <span 
                   v-if="rental.quantity > 1"
-                  class="px-1.5 py-0.5 rounded bg-surface-muted text-on-surface text-[10px] font-bold"
+                  class="px-1.5 py-0.5 rounded bg-surface-muted text-on-surface text-[12px] font-bold"
                 >
                   {{ rental.quantity }} unit
                 </span>
                 <span 
-                  class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                  class="px-2 py-0.5 rounded-full text-[12px] font-bold"
                   :class="statusClass(rental)"
                 >
                   {{ statusLabel(rental) }}
@@ -124,13 +124,13 @@
 
           <!-- Periode Tanggal Pinjam -->
           <div class="flex flex-col gap-0.5 text-xs text-secondary">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Periode Sewa Unit:</span>
+            <span class="text-[12px] font-bold uppercase tracking-wider text-secondary">Periode Sewa Unit:</span>
             <div class="flex items-center gap-1.5 font-bold text-on-surface">
               <span class="material-symbols-outlined text-[16px] text-tertiary">calendar_clock</span>
               <span>{{ formatDateTime(rental.start_date) }}</span>
               <span>s/d</span>
               <span class="text-primary">{{ formatDateTime(rental.end_date) }}</span>
-              <span v-if="rental.quantity > 1" class="ml-1 px-1.5 py-0.5 rounded bg-surface-muted text-on-surface text-[10px] font-bold">
+              <span v-if="rental.quantity > 1" class="ml-1 px-1.5 py-0.5 rounded bg-surface-muted text-on-surface text-[12px] font-bold">
                 {{ rental.quantity }} unit
               </span>
             </div>
@@ -157,16 +157,16 @@
           </div>
 
           <!-- Click Hint -->
-          <div class="flex items-center gap-2 text-xs text-primary font-bold">
-            <span>Klik untuk Edit / Perpanjang / Hapus</span>
+          <button type="button" @click.stop="openEditModal(rental)" class="flex items-center gap-2 text-xs text-primary font-bold hover:underline">
+            <span>Edit / Perpanjang / Hapus</span>
             <span class="material-symbols-outlined text-[18px]">edit_note</span>
-          </div>
+          </button>
         </div>
 
         <!-- Empty State -->
         <div v-if="rentals.length === 0" class="p-12 text-center bg-surface-clean rounded-2xl border border-dashed border-border-subtle flex flex-col items-center gap-2">
           <span class="material-symbols-outlined text-[32px] text-secondary">event_busy</span>
-          <p class="text-xs text-secondary font-medium">Tidak ada customer yang sedang meminjam alat ini saat ini.</p>
+          <p class="text-sm text-secondary font-medium">Tidak ada peminjam yang sedang meminjam alat ini saat ini.</p>
         </div>
       </div>
 
@@ -183,7 +183,7 @@
         <div v-if="status_logs && status_logs.length > 0" class="divide-y divide-border-subtle/40">
           <div v-for="log in status_logs" :key="log.id" class="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0" :class="statusLogClass(log.status)">
+              <span class="px-2 py-0.5 rounded-full text-[12px] font-bold shrink-0" :class="statusLogClass(log.status)">
                 {{ log.status_label }}
               </span>
               <span class="text-secondary truncate">
@@ -191,14 +191,14 @@
                 <span v-if="log.note"> &bull; {{ log.note }}</span>
               </span>
             </div>
-            <div class="flex items-center gap-3 text-[11px] text-secondary shrink-0">
+            <div class="flex items-center gap-3 text-[12px] text-secondary shrink-0">
               <span>{{ log.user?.name || 'Sistem' }}</span>
               <span class="font-semibold">{{ formatDateTime(log.created_at) }}</span>
             </div>
           </div>
         </div>
 
-        <p v-else class="text-xs text-secondary p-6 text-center">
+        <p v-else class="text-sm text-secondary p-6 text-center">
           Belum ada perubahan status alat yang tercatat.
         </p>
       </section>
@@ -210,90 +210,90 @@
         v-if="showAddModal"
         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm"
       >
-        <div class="relative w-full max-w-lg bg-surface-clean rounded-2xl shadow-2xl p-6 flex flex-col gap-5 border border-border-subtle animate-in zoom-in-95 duration-200">
+        <div role="dialog" aria-modal="true" class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] bg-surface-clean rounded-2xl shadow-2xl p-6 pb-0 flex flex-col gap-5 border border-border-subtle animate-in zoom-in-95 duration-200">
           
-          <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
+          <div class="flex items-center justify-between pb-3 border-b border-border-subtle shrink-0">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-[20px] text-primary">person_add</span>
               <h3 class="font-bold text-sm text-on-surface">Tambahkan Peminjam untuk {{ gear.name }}</h3>
             </div>
-            <button type="button" @click="showAddModal = false" class="text-secondary hover:text-on-surface">
+            <button aria-label="Tutup" type="button" @click="showAddModal = false" class="text-secondary hover:text-on-surface">
               <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
 
-          <form @submit.prevent="submitAddBorrower" class="flex flex-col gap-4">
+          <form @submit.prevent="submitAddBorrower" class="flex flex-col gap-4 min-h-0 overflow-y-auto -mx-6 px-6">
             
             <!-- Pilih Nama Customer (Hanya dari Data Peminjam yang sudah terdaftar) -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nama Peminjam (Wajib dari Data Peminjam) *</label>
-              <select 
+              <label for="bookings-showgear-1" class="text-xs font-semibold text-on-surface">Nama Peminjam (Wajib dari Data Peminjam) *</label>
+              <select id="bookings-showgear-1" 
                 v-model="addForm.borrower_id" 
                 required 
                 class="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               >
-                <option value="" disabled>-- Pilih Customer Terdaftar --</option>
+                <option value="" disabled>-- Pilih Peminjam Terdaftar --</option>
                 <option v-for="b in borrowers_list" :key="b.id" :value="b.id">
                   {{ b.name }} ({{ b.whatsapp_number }})
                 </option>
               </select>
-              <span v-if="addForm.errors.borrower_id" class="text-[11px] text-error">{{ addForm.errors.borrower_id }}</span>
-              <p class="text-[10px] text-secondary">
-                Hanya customer yang sudah terverifikasi di menu <strong>Kelola Data Peminjam</strong> yang dapat dipilih.
+              <span v-if="addForm.errors.borrower_id" class="text-[12px] text-error">{{ addForm.errors.borrower_id }}</span>
+              <p class="text-[12px] text-secondary">
+                Hanya peminjam yang sudah terdaftar di menu <strong>Kelola Data Peminjam</strong> yang dapat dipilih.
               </p>
             </div>
 
             <!-- Tanggal Mulai Pinjam -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam *</label>
-              <input 
+              <label for="bookings-showgear-2" class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam *</label>
+              <input id="bookings-showgear-2" 
                 v-model="addForm.start_date" 
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
-              <span v-if="addForm.errors.start_date" class="text-[11px] text-error">{{ addForm.errors.start_date }}</span>
+              <span v-if="addForm.errors.start_date" class="text-[12px] text-error">{{ addForm.errors.start_date }}</span>
             </div>
 
             <!-- Tanggal Selesai Pinjam -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam *</label>
-              <input 
+              <label for="bookings-showgear-3" class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam *</label>
+              <input id="bookings-showgear-3" 
                 v-model="addForm.end_date" 
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
-              <span v-if="addForm.errors.end_date" class="text-[11px] text-error">{{ addForm.errors.end_date }}</span>
+              <span v-if="addForm.errors.end_date" class="text-[12px] text-error">{{ addForm.errors.end_date }}</span>
             </div>
 
             <!-- Durasi Sewa -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Durasi Sewa *</label>
-              <select 
+              <label for="bookings-showgear-4" class="text-xs font-semibold text-on-surface">Durasi Sewa *</label>
+              <select id="bookings-showgear-4" 
                 v-model="addForm.duration_type" 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               >
                 <option value="24_jam">24 Jam ({{ formatCurrency(gear.price_full_day) }} / hari)</option>
                 <option value="12_jam">12 Jam ({{ formatCurrency(gear.price_half_day) }} / hari)</option>
               </select>
-              <span v-if="addForm.errors.duration_type" class="text-[11px] text-error">{{ addForm.errors.duration_type }}</span>
+              <span v-if="addForm.errors.duration_type" class="text-[12px] text-error">{{ addForm.errors.duration_type }}</span>
             </div>
 
             <!-- Catatan Keperluan -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-secondary">Catatan Tambahan (Opsional)</label>
-              <input 
+              <label for="bookings-showgear-5" class="text-xs font-semibold text-secondary">Catatan Tambahan (Opsional)</label>
+              <input id="bookings-showgear-5" 
                 v-model="addForm.notes" 
                 type="text" 
                 placeholder="Contoh: Shooting di Cilandak, include memory" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
-              <span v-if="addForm.errors.notes" class="text-[11px] text-error">{{ addForm.errors.notes }}</span>
+              <span v-if="addForm.errors.notes" class="text-[12px] text-error">{{ addForm.errors.notes }}</span>
             </div>
 
             <!-- Tombol Batal dan Tambahkan -->
-            <div class="flex items-center justify-end gap-3 pt-3 border-t border-border-subtle/50">
+            <div class="sticky bottom-0 bg-surface-clean flex items-center justify-end gap-3 pt-3 pb-6 border-t border-border-subtle/50">
               <button 
                 type="button" 
                 @click="showAddModal = false"
@@ -320,19 +320,19 @@
         v-if="showEditModal"
         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm"
       >
-        <div class="relative w-full max-w-lg bg-surface-clean rounded-2xl shadow-2xl p-6 flex flex-col gap-5 border border-border-subtle animate-in zoom-in-95 duration-200">
+        <div role="dialog" aria-modal="true" class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] bg-surface-clean rounded-2xl shadow-2xl p-6 pb-0 flex flex-col gap-5 border border-border-subtle animate-in zoom-in-95 duration-200">
           
-          <div class="flex items-center justify-between pb-3 border-b border-border-subtle">
+          <div class="flex items-center justify-between pb-3 border-b border-border-subtle shrink-0">
             <div class="flex items-center gap-2">
               <span class="material-symbols-outlined text-[20px] text-primary">edit_calendar</span>
               <h3 class="font-bold text-sm text-on-surface">Kelola & Perpanjang Peminjaman</h3>
             </div>
-            <button type="button" @click="showEditModal = false" class="text-secondary hover:text-on-surface">
+            <button aria-label="Tutup" type="button" @click="showEditModal = false" class="text-secondary hover:text-on-surface">
               <span class="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
 
-          <form @submit.prevent="submitUpdateBooking" class="flex flex-col gap-4">
+          <form @submit.prevent="submitUpdateBooking" class="flex flex-col gap-4 min-h-0 overflow-y-auto -mx-6 px-6">
             
             <div class="p-3 bg-surface-muted rounded-xl flex items-center gap-3">
               <img 
@@ -342,47 +342,47 @@
               <div class="flex flex-col">
                 <div class="flex items-center gap-2">
                   <span class="font-bold text-xs text-on-surface">{{ selectedRental?.borrower?.name }}</span>
-                  <Link
+                  <Link prefetch
                     v-if="selectedRental?.borrower?.id"
                     :href="`/admin/peminjam/${selectedRental.borrower.id}`"
                     @click.stop
-                    class="text-[10px] text-primary font-bold hover:underline"
+                    class="text-[12px] text-primary font-bold hover:underline"
                   >
                     Lihat Profil
                   </Link>
                 </div>
-                <span class="text-[11px] text-secondary">{{ selectedRental?.borrower?.whatsapp_number }}</span>
+                <span class="text-[12px] text-secondary">{{ selectedRental?.borrower?.whatsapp_number }}</span>
               </div>
             </div>
 
             <!-- Tanggal Mulai Pinjam -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam</label>
-              <input 
+              <label for="bookings-showgear-6" class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam</label>
+              <input id="bookings-showgear-6" 
                 v-model="editForm.start_date" 
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
               />
-              <span v-if="editForm.errors.start_date" class="text-[11px] text-error">{{ editForm.errors.start_date }}</span>
+              <span v-if="editForm.errors.start_date" class="text-[12px] text-error">{{ editForm.errors.start_date }}</span>
             </div>
 
             <!-- Tanggal Selesai Pinjam (Perpanjangan) -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam (Perpanjangan Sewa)</label>
-              <input 
+              <label for="bookings-showgear-7" class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam (Perpanjangan Sewa)</label>
+              <input id="bookings-showgear-7" 
                 v-model="editForm.end_date" 
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-bold"
               />
-              <span v-if="editForm.errors.end_date" class="text-[11px] text-error">{{ editForm.errors.end_date }}</span>
+              <span v-if="editForm.errors.end_date" class="text-[12px] text-error">{{ editForm.errors.end_date }}</span>
             </div>
 
             <!-- Status -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Status Peminjaman</label>
-              <select 
+              <label for="bookings-showgear-8" class="text-xs font-semibold text-on-surface">Status Peminjaman</label>
+              <select id="bookings-showgear-8" 
                 v-model="editForm.status" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
               >
@@ -391,18 +391,18 @@
                 <option value="completed">Selesai (Sudah Dikembalikan)</option>
                 <option value="cancelled">Dibatalkan</option>
               </select>
-              <span v-if="editForm.errors.status" class="text-[11px] text-error">{{ editForm.errors.status }}</span>
+              <span v-if="editForm.errors.status" class="text-[12px] text-error">{{ editForm.errors.status }}</span>
             </div>
 
             <!-- Catatan -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-secondary">Catatan Perpanjangan</label>
-              <textarea 
+              <label for="bookings-showgear-9" class="text-xs font-semibold text-secondary">Catatan Perpanjangan</label>
+              <textarea id="bookings-showgear-9" 
                 v-model="editForm.notes" 
                 rows="2" 
                 class="px-3.5 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none"
               ></textarea>
-              <span v-if="editForm.errors.notes" class="text-[11px] text-error">{{ editForm.errors.notes }}</span>
+              <span v-if="editForm.errors.notes" class="text-[12px] text-error">{{ editForm.errors.notes }}</span>
             </div>
 
             <!-- Riwayat & Pengajuan Perpanjangan (RNM-009) -->
@@ -412,10 +412,10 @@
                   <span class="material-symbols-outlined text-[16px] text-primary">event_repeat</span>
                   Riwayat Perpanjangan
                 </span>
-                <span class="text-[10px] text-secondary">Pengajuan maks. H-1</span>
+                <span class="text-[12px] text-secondary">Pengajuan maks. H-1</span>
               </div>
 
-              <div v-if="selectedExtensions.length === 0" class="text-[11px] text-secondary">
+              <div v-if="selectedExtensions.length === 0" class="text-[12px] text-secondary">
                 Belum ada pengajuan perpanjangan untuk peminjaman ini.
               </div>
 
@@ -425,14 +425,14 @@
                 class="p-2.5 rounded-lg bg-surface-clean border border-border-subtle/60 flex flex-col gap-1.5"
               >
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-bold text-on-surface">
+                  <span class="text-[12px] font-bold text-on-surface">
                     {{ formatDateTime(ext.old_end_date) }} &rarr; {{ formatDateTime(ext.new_end_date) }}
                   </span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold" :class="extensionClass(ext.status)">
+                  <span class="px-2 py-0.5 rounded-full text-[12px] font-bold" :class="extensionClass(ext.status)">
                     {{ ext.status_label }}
                   </span>
                 </div>
-                <div class="flex items-center justify-between text-[10px] text-secondary">
+                <div class="flex items-center justify-between text-[12px] text-secondary">
                   <span>+{{ ext.additional_days }} hari &bull; {{ formatCurrency(ext.extension_fee) }}</span>
                   <span>Diajukan {{ formatDateTime(ext.requested_at) }}</span>
                 </div>
@@ -441,14 +441,14 @@
                   <button
                     type="button"
                     @click="approveExtension(ext)"
-                    class="px-2.5 py-1 rounded-lg bg-whatsapp-cta text-white text-[10px] font-bold hover:opacity-90 transition-all"
+                    class="px-2.5 py-1 rounded-lg bg-whatsapp-cta text-white text-[12px] font-bold hover:opacity-90 transition-all"
                   >
                     Setujui
                   </button>
                   <button
                     type="button"
                     @click="rejectExtension(ext)"
-                    class="px-2.5 py-1 rounded-lg bg-error-container text-error text-[10px] font-bold hover:bg-error hover:text-white transition-all"
+                    class="px-2.5 py-1 rounded-lg bg-error-container text-error text-[12px] font-bold hover:bg-error hover:text-white transition-all"
                   >
                     Tolak
                   </button>
@@ -456,28 +456,28 @@
               </div>
 
               <div class="flex flex-col gap-1.5 pt-2 border-t border-border-subtle/50">
-                <label class="text-[11px] font-semibold text-secondary">Ajukan Tanggal Selesai Baru</label>
+                <label for="bookings-showgear-10" class="text-[12px] font-semibold text-secondary">Ajukan Tanggal Selesai Baru</label>
                 <div class="flex items-center gap-2">
-                  <input
+                  <input id="bookings-showgear-10"
                     v-model="extForm.new_end_date"
                     type="datetime-local"
-                    class="flex-1 px-2.5 py-1.5 rounded-lg bg-surface-clean text-[11px] text-on-surface border border-border-subtle focus:outline-none"
+                    class="flex-1 px-2.5 py-1.5 rounded-lg bg-surface-clean text-[12px] text-on-surface border border-border-subtle focus:outline-none"
                   />
                   <button
                     type="button"
                     @click="submitExtension"
                     :disabled="extForm.processing"
-                    class="px-3 py-1.5 rounded-lg bg-primary-container hover:bg-on-primary-container text-on-primary text-[11px] font-bold transition-all active:scale-95 disabled:opacity-60"
+                    class="px-3 py-1.5 rounded-lg bg-primary-container hover:bg-on-primary-container text-on-primary text-[12px] font-bold transition-all active:scale-95 disabled:opacity-60"
                   >
                     Ajukan
                   </button>
                 </div>
-                <span v-if="extForm.errors.new_end_date" class="text-[10px] text-error">{{ extForm.errors.new_end_date }}</span>
+                <span v-if="extForm.errors.new_end_date" class="text-[12px] text-error">{{ extForm.errors.new_end_date }}</span>
               </div>
             </div>
 
             <!-- Tombol Aksi Sesuai Prompt: Edit, Simpan, dan Hapus -->
-            <div class="flex items-center justify-between gap-3 pt-3 border-t border-border-subtle/50">
+            <div class="sticky bottom-0 bg-surface-clean flex items-center justify-between gap-3 pt-3 pb-6 border-t border-border-subtle/50">
               <button 
                 type="button" 
                 @click="deleteRental"
@@ -513,9 +513,13 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, Link, router } from '@inertiajs/vue3';
+import { Head, useForm, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
+import { useEscape } from '@/Composables/useEscape';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const { formatCurrency } = useCart();
 
@@ -536,6 +540,11 @@ const currentStatus = ref(props.filters?.status || 'active');
 const showAddModal = ref(false);
 const showEditModal = ref(false);
 const selectedRental = ref(null);
+
+useEscape(() => {
+  showAddModal.value = false;
+  showEditModal.value = false;
+});
 
 const addForm = useForm({
   borrower_id: '',
@@ -584,14 +593,16 @@ const submitExtension = () => {
   });
 };
 
-const approveExtension = (ext) => {
+const approveExtension = async (ext) => {
+  if (!(await confirmAction(`Setujui perpanjangan ${ext.additional_days} hari?`, { confirmLabel: 'Ya, Setujui' }))) return;
   router.post(`/admin/booking/extension/${ext.id}/approve`, {}, {
     preserveScroll: true,
     onSuccess: () => { showEditModal.value = false; },
   });
 };
 
-const rejectExtension = (ext) => {
+const rejectExtension = async (ext) => {
+  if (!(await confirmAction(`Tolak perpanjangan ${ext.additional_days} hari?`, { confirmLabel: 'Ya, Tolak' }))) return;
   router.post(`/admin/booking/extension/${ext.id}/reject`, {}, {
     preserveScroll: true,
     onSuccess: () => { showEditModal.value = false; },
@@ -655,9 +666,9 @@ const submitUpdateBooking = () => {
   });
 };
 
-const deleteRental = () => {
+const deleteRental = async () => {
   if (!selectedRental.value) return;
-  if (confirm(`Hapus peminjam '${selectedRental.value.borrower?.name}' dari jadwal alat ini?`)) {
+  if (await confirmAction(`Hapus peminjam '${selectedRental.value.borrower?.name}' dari jadwal alat ini?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/booking/rental/${selectedRental.value.id}`, {
       onSuccess: () => {
         showEditModal.value = false;
@@ -687,14 +698,14 @@ const statusClass = (rental) => {
   return 'bg-whatsapp-cta/15 text-whatsapp-cta';
 };
 
-const approveRental = (rental) => {
-  if (confirm(`ACC peminjaman '${rental.borrower?.name}'? Unit akan ditandai sedang dipinjam.`)) {
+const approveRental = async (rental) => {
+  if (await confirmAction(`ACC peminjaman '${rental.borrower?.name}'?`, { message: 'Unit akan ditandai sedang dipinjam.', confirmLabel: 'Ya, ACC' })) {
     router.post(`/admin/booking/rental/${rental.id}/approve`);
   }
 };
 
-const rejectRental = (rental) => {
-  if (confirm(`Tolak peminjaman '${rental.borrower?.name}'?`)) {
+const rejectRental = async (rental) => {
+  if (await confirmAction(`Tolak peminjaman '${rental.borrower?.name}'?`, { confirmLabel: 'Ya, Tolak' })) {
     router.post(`/admin/booking/rental/${rental.id}/reject`);
   }
 };

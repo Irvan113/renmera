@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Models\Rental;
 use App\Services\InvoiceService;
 use App\Services\PdfService;
+use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -90,7 +91,7 @@ class InvoiceController extends Controller
 
             if ($rental->borrower_id !== $borrower->id) {
                 throw ValidationException::withMessages([
-                    'borrower_id' => 'Customer harus sama dengan peminjam pada booking yang dipilih.',
+                    'borrower_id' => 'Peminjam harus sama dengan peminjam pada booking yang dipilih.',
                 ]);
             }
 
@@ -153,7 +154,7 @@ class InvoiceController extends Controller
     public function update(Request $request, Invoice $invoice): RedirectResponse
     {
         $validated = $request->validate([
-            'recipient_name' => ['sometimes', 'required', 'string', 'max:50'],
+            'recipient_name' => ['sometimes', 'required', 'string', ...ValidationRules::PERSON_NAME],
             'down_payment' => ['nullable', 'numeric', 'min:0'],
             'payment_status' => ['required', 'in:unpaid,down_payment,paid'],
             'discount_type' => ['nullable', 'in:percent,nominal'],
@@ -161,6 +162,7 @@ class InvoiceController extends Controller
         ], [
             'recipient_name.required' => 'Nama penerima wajib diisi.',
             'recipient_name.max' => 'Nama penerima maksimal 50 karakter.',
+            'recipient_name.regex' => 'Nama penerima hanya boleh berisi huruf dan spasi.',
             'discount_value.numeric' => 'Diskon harus berupa angka.',
             'discount_value.min' => 'Diskon tidak boleh kurang dari 0.',
             'discount_value.max' => 'Diskon persen harus antara 0 dan 100.',

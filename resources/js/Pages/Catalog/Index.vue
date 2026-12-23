@@ -1,22 +1,23 @@
 <template>
   <CatalogLayout :partnerships="partnerships">
+    <Head title="Katalog" />
     <div class="max-w-[1280px] mx-auto px-4 md:px-8 py-6 flex flex-col gap-8">
       
-      <!-- 1. Carousel Hero Slider -->
-      <CarouselSlider :slides="carousels" />
+      <!-- 1. Carousel Hero Slider (bagian 1 s.d. 3 diciutkan saat pengunjung memfilter atau mencari) -->
+      <CarouselSlider v-if="!isFiltering" :slides="carousels" />
 
       <!-- 2. Horizontal Information Notice Banner -->
-      <BannerNotice :banner="banner" />
+      <BannerNotice v-if="!isFiltering" :banner="banner" />
 
       <!-- 2b. Diskon Promosi Toko (hanya tampil jika ada promo yang berlaku) -->
-      <section v-if="promotions && promotions.length > 0" class="w-full bg-gradient-to-r from-primary-fixed/40 to-surface-container rounded-2xl p-5 shadow-xs border border-primary-fixed/60">
+      <section v-if="!isFiltering && promotions && promotions.length > 0" class="w-full bg-gradient-to-r from-primary-fixed/40 to-surface-container rounded-2xl p-5 shadow-xs border border-primary-fixed/60">
         <div class="flex items-center gap-2.5 mb-3">
           <div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shadow-xs">
             <span class="material-symbols-outlined text-[18px]">loyalty</span>
           </div>
           <div>
             <h3 class="font-headline-sm text-base font-bold text-on-surface">Diskon Promosi Toko</h3>
-            <p class="text-xs text-secondary">Penawaran aktif yang dapat dinikmati penyewa</p>
+            <p class="text-sm text-secondary">Penawaran aktif yang dapat dinikmati penyewa</p>
           </div>
         </div>
 
@@ -27,12 +28,12 @@
             class="bg-surface-clean rounded-xl p-3.5 border border-border-subtle/60 flex items-start gap-3 shadow-xs"
           >
             <div class="w-11 h-11 rounded-xl bg-primary-container text-on-primary font-bold text-xs flex items-center justify-center shrink-0">
-              {{ formatPromoValue(promo.discount_percentage) }}%
+              {{ formatPercent(promo.discount_percentage) }}%
             </div>
             <div class="flex flex-col min-w-0">
               <span class="font-bold text-xs text-on-surface line-clamp-1">{{ promo.title }}</span>
-              <span class="text-[11px] text-secondary line-clamp-2">{{ promo.description }}</span>
-              <span v-if="promo.valid_until" class="text-[10px] text-primary font-semibold mt-0.5">
+              <span class="text-[12px] text-secondary line-clamp-2">{{ promo.description }}</span>
+              <span v-if="promo.valid_until" class="text-[12px] text-primary font-semibold mt-0.5">
                 s.d. {{ formatPromoDate(promo.valid_until) }}
               </span>
             </div>
@@ -41,7 +42,7 @@
       </section>
 
       <!-- 3. Paket Kombo Spesial (Hanya muncul jika admin memberikan alat yang dipaketkan) -->
-      <section v-if="combos && combos.length > 0" class="w-full bg-gradient-to-r from-surface-container to-surface-container-high rounded-2xl p-6 shadow-xs border border-border-subtle/50">
+      <section v-if="!isFiltering && combos && combos.length > 0" class="w-full bg-gradient-to-r from-surface-container to-surface-container-high rounded-2xl p-6 shadow-xs border border-border-subtle/50">
         <div class="flex items-center justify-between mb-4">
           <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shadow-xs">
@@ -49,7 +50,7 @@
             </div>
             <div>
               <h3 class="font-headline-sm text-base font-bold text-on-surface">Paket Kombo Produksi Hemat</h3>
-              <p class="text-xs text-secondary">Solusi paket alat terintegrasi dengan harga sewa lebih hemat</p>
+              <p class="text-sm text-secondary">Solusi paket alat terintegrasi dengan harga sewa lebih hemat</p>
             </div>
           </div>
           <span class="px-3 py-1 rounded-full bg-primary-container text-on-primary text-xs font-bold uppercase tracking-wider">
@@ -71,15 +72,15 @@
                 class="w-20 h-20 rounded-lg object-cover bg-surface-muted shrink-0" 
               />
               <div class="flex flex-col">
-                <span class="text-[11px] text-primary font-bold">{{ combo.badge || 'Paket Hemat' }}</span>
+                <span class="text-[12px] text-primary font-bold">{{ combo.badge || 'Paket Hemat' }}</span>
                 <h4 class="font-bold text-sm text-on-surface line-clamp-2 mt-0.5">{{ combo.name }}</h4>
-                <p class="text-xs text-secondary line-clamp-2 mt-1">{{ combo.description }}</p>
+                <p class="text-sm text-secondary line-clamp-2 mt-1">{{ combo.description }}</p>
               </div>
             </div>
 
             <div class="flex items-center justify-between pt-2 border-t border-border-subtle/50">
               <div class="flex flex-col">
-                <span class="text-[10px] text-secondary">Harga Paket (24 Jam)</span>
+                <span class="text-[12px] text-secondary">Harga Paket (24 Jam)</span>
                 <span class="font-price-card text-sm font-bold text-primary tabular-nums">
                   {{ formatCurrency(combo.price) }}
                 </span>
@@ -124,12 +125,14 @@
             <span class="material-symbols-outlined text-[32px]">search_off</span>
           </div>
           <div class="flex flex-col gap-1">
-            <h3 class="font-bold text-base text-on-surface">Peralatan Tidak Ditemukan</h3>
-            <p class="text-xs text-secondary max-w-sm">
-              Tidak ada alat yang sesuai dengan filter atau kata kunci pencarian Anda. Silakan coba kategori lain.
+            <h3 class="font-bold text-base text-on-surface">{{ filters.search ? 'Alat Tidak Ditemukan' : 'Belum Ada Peralatan' }}</h3>
+            <p class="text-sm text-secondary max-w-sm">
+              {{ filters.search
+                ? 'Tidak ada alat yang sesuai dengan filter atau kata kunci pencarian Anda. Silakan coba kategori lain.'
+                : 'Kategori ini belum ada peralatan. Silakan coba kategori lain.' }}
             </p>
           </div>
-          <Link 
+          <Link prefetch
             href="/katalog" 
             class="mt-2 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all"
           >
@@ -141,9 +144,10 @@
       <!-- Toast Feedback Cepat Saat Tambah ke Keranjang -->
       <div 
         v-if="toastMsg"
-        class="fixed bottom-6 right-6 z-50 flex items-center gap-2 bg-on-surface text-surface-clean px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in slide-in-from-bottom-3"
+        role="status"
+        class="fixed bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 flex items-center gap-2 bg-on-surface text-surface-clean px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold animate-in slide-in-from-bottom-3"
       >
-        <span class="material-symbols-outlined text-[18px] text-whatsapp-cta">check_circle</span>
+        <span class="material-symbols-outlined text-[18px] text-[#4ade80]">check_circle</span>
         <span>{{ toastMsg }}</span>
       </div>
     </div>
@@ -151,8 +155,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
 import CatalogLayout from '@/Layouts/CatalogLayout.vue';
 import CarouselSlider from '@/Components/CarouselSlider.vue';
 import BannerNotice from '@/Components/BannerNotice.vue';
@@ -195,14 +199,10 @@ const props = defineProps({
   },
 });
 
-const { addItem, formatCurrency } = useCart();
-const toastMsg = ref('');
+const { addItem, formatCurrency, formatPercent } = useCart();
 
-/** Tampilkan persentase diskon tanpa nol di belakang koma bila bulat. */
-const formatPromoValue = (value) => {
-  const num = Number(value) || 0;
-  return Number.isInteger(num) ? num : num.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
-};
+const isFiltering = computed(() => Boolean(props.filters.search || (props.filters.kategori && props.filters.kategori !== 'all')));
+const toastMsg = ref('');
 
 const formatPromoDate = (value) => {
   if (!value) return '-';

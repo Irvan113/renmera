@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AuthController;
+use App\Http\Controllers\Admin\BookingConflictController;
 use App\Http\Controllers\Admin\BookingController;
 use App\Http\Controllers\Admin\BorrowerController;
 use App\Http\Controllers\Admin\CategoryController;
@@ -103,6 +104,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // 10. Riwayat Peminjaman (Arsip)
         Route::get('/riwayat-peminjaman', [RentalHistoryController::class, 'index'])->name('history.index');
+        Route::get('/riwayat-peminjaman/{rental}', [RentalHistoryController::class, 'show'])->name('history.show');
     });
 
     /*
@@ -119,7 +121,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/media/carousel/{carousel}/toggle', [MediaCmsController::class, 'toggleCarousel'])->name('media.carousel.toggle');
         Route::delete('/media/carousel/{carousel}', [MediaCmsController::class, 'destroyCarousel'])->name('media.carousel.destroy');
         Route::post('/media/banner', [MediaCmsController::class, 'updateBanner'])->name('media.banner.update');
+        Route::delete('/media/banner', [MediaCmsController::class, 'destroyBanner'])->name('media.banner.destroy');
         Route::post('/media/logo', [MediaCmsController::class, 'updateLogo'])->name('media.logo.update');
+
+        // 4b. Laporan booking bentrok (SRS 6.1-i-6)
+        Route::get('/laporan-bentrok', [BookingConflictController::class, 'index'])->name('conflicts.index');
+        Route::post('/laporan-bentrok/{conflict}/selesai', [BookingConflictController::class, 'resolve'])->name('conflicts.resolve');
 
         // 5. Kelola Diskon Promosi & Paket Kombo
         Route::get('/diskon-promosi', [PromotionController::class, 'index'])->name('promotions.index');

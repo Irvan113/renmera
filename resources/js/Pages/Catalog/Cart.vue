@@ -1,16 +1,17 @@
 <template>
   <CatalogLayout :partnerships="partnerships">
+    <Head title="Keranjang Sewa" />
     <div class="max-w-[1280px] mx-auto px-4 md:px-8 py-6 flex flex-col gap-8">
       
       <!-- Breadcrumb & Judul -->
       <div class="flex flex-col gap-1">
         <nav class="flex items-center gap-2 text-xs text-secondary">
-          <Link href="/katalog" class="hover:text-on-surface">Katalog</Link>
+          <Link prefetch href="/katalog" class="hover:text-on-surface">Katalog</Link>
           <span class="material-symbols-outlined text-[14px]">chevron_right</span>
           <span class="text-on-surface font-semibold">Keranjang Sewa</span>
         </nav>
         <h1 class="font-headline-lg text-2xl font-bold text-on-surface mt-1 flex items-center gap-2.5">
-          <span>Keranjang Sewa Peralatan</span>
+          <span>Keranjang Sewa Alat</span>
           <span v-if="cartCount > 0" class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary text-xs font-bold">
             {{ cartCount }} Unit
           </span>
@@ -27,11 +28,11 @@
         </div>
         <div class="flex flex-col gap-1">
           <h2 class="font-bold text-lg text-on-surface">Keranjang Sewa Anda Masih Kosong</h2>
-          <p class="text-xs text-secondary max-w-sm">
-            Jelajahi etalase kamera cinema, lensa, dan lighting kami, lalu pilih peralatan yang Anda butuhkan untuk produksi.
+          <p class="text-sm text-secondary max-w-sm">
+            Jelajahi etalase kamera cinema, lensa, dan lighting kami, lalu pilih alat yang Anda butuhkan untuk produksi.
           </p>
         </div>
-        <Link 
+        <Link prefetch
           href="/katalog" 
           class="mt-2 inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-semibold text-xs shadow-xs transition-all active:scale-95"
         >
@@ -63,7 +64,7 @@
             <div class="flex-1 flex flex-col justify-between gap-2.5 w-full">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex flex-col">
-                  <span class="text-[11px] font-semibold text-primary uppercase">{{ item.category_name }}</span>
+                  <span class="text-[12px] font-semibold text-primary uppercase">{{ item.category_name }}</span>
                   <h3 class="font-headline-sm text-sm sm:text-base font-bold text-on-surface line-clamp-1">
                     {{ item.name }}
                   </h3>
@@ -74,7 +75,7 @@
                   type="button"
                   @click="removeItem(item.id)"
                   class="p-1.5 rounded-lg text-secondary hover:text-error hover:bg-error-container/40 transition-colors"
-                  title="Hapus dari keranjang"
+                  title="Hapus dari keranjang" aria-label="Hapus dari keranjang"
                 >
                   <span class="material-symbols-outlined text-[20px]">delete</span>
                 </button>
@@ -106,31 +107,34 @@
 
               <!-- Jumlah Unit (Qty 1-99) -->
               <div class="flex items-center gap-2">
-                <span class="text-[11px] font-semibold text-secondary">Jumlah:</span>
+                <span class="text-[12px] font-semibold text-secondary">Jumlah:</span>
                 <div class="flex items-center gap-1 p-1 rounded-xl bg-surface-muted border border-border-subtle/40">
                   <button
                     type="button"
                     @click="setQty(item.id, (item.qty || 1) - 1)"
                     :disabled="(item.qty || 1) <= MIN_QTY"
-                    class="w-6 h-6 rounded-lg bg-surface-clean text-on-surface text-xs font-bold flex items-center justify-center disabled:opacity-40 hover:bg-surface-container transition-colors"
+                    :aria-label="`Kurangi jumlah ${item.name}`"
+                    class="w-11 h-11 rounded-lg bg-surface-clean text-on-surface text-xs font-bold flex items-center justify-center disabled:opacity-40 hover:bg-surface-container transition-colors"
                   >
-                    <span class="material-symbols-outlined text-[14px]">remove</span>
+                    <span class="material-symbols-outlined text-[18px]">remove</span>
                   </button>
                   <input
                     :value="item.qty || 1"
-                    @change="setQty(item.id, $event.target.value)"
+                    @change="changeQty(item, $event.target)"
                     type="number"
                     min="1"
                     max="99"
-                    class="w-10 h-6 text-center bg-transparent text-xs font-bold text-on-surface tabular-nums focus:outline-none"
+                    :aria-label="`Jumlah ${item.name}`"
+                    class="w-12 h-11 text-center bg-transparent text-xs font-bold text-on-surface tabular-nums focus:outline-none"
                   />
                   <button
                     type="button"
                     @click="setQty(item.id, (item.qty || 1) + 1)"
                     :disabled="(item.qty || 1) >= MAX_QTY"
-                    class="w-6 h-6 rounded-lg bg-surface-clean text-on-surface text-xs font-bold flex items-center justify-center disabled:opacity-40 hover:bg-surface-container transition-colors"
+                    :aria-label="`Tambah jumlah ${item.name}`"
+                    class="w-11 h-11 rounded-lg bg-surface-clean text-on-surface text-xs font-bold flex items-center justify-center disabled:opacity-40 hover:bg-surface-container transition-colors"
                   >
-                    <span class="material-symbols-outlined text-[14px]">add</span>
+                    <span class="material-symbols-outlined text-[18px]">add</span>
                   </button>
                 </div>
               </div>
@@ -139,7 +143,7 @@
               <div class="flex items-center justify-between pt-1 border-t border-border-subtle/40 text-xs">
                 <span class="text-secondary">
                   Subtotal Unit:
-                  <span class="text-[10px]">({{ formatCurrency(unitPrice(item)) }} × {{ item.qty || 1 }} × {{ activeDays }} hari)</span>
+                  <span class="text-[12px]">({{ formatCurrency(unitPrice(item)) }} × {{ item.qty || 1 }} × {{ activeDays }} hari)</span>
                 </span>
                 <span class="font-bold text-on-surface tabular-nums">
                   {{ formatCurrency(itemSubtotal(item)) }}
@@ -155,7 +159,7 @@
             </div>
             <div class="flex flex-col gap-0.5">
               <span class="font-bold text-on-surface">Syarat Pengambilan Alat</span>
-              <p class="text-secondary leading-relaxed text-[11px]">
+              <p class="text-secondary leading-relaxed text-[12px]">
                 Tanpa deposit uang tunai untuk KTP/KTM asli yang telah diverifikasi melalui WhatsApp. Semua sensor kamera dan elemen lensa telah melalui QC studio sebelum serah terima.
               </p>
             </div>
@@ -163,7 +167,7 @@
         </section>
 
         <!-- Sisi Kanan: Ringkasan Pesanan & Tombol Salin Format WA (5 Cols) -->
-        <aside class="lg:col-span-5 sticky top-28 flex flex-col gap-4">
+        <aside class="lg:col-span-5 lg:sticky lg:top-28 flex flex-col gap-4">
           <div class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/60 flex flex-col gap-5">
             
             <div class="flex items-center justify-between pb-2 border-b border-border-subtle/50">
@@ -172,19 +176,19 @@
             </div>
 
             <!-- Periode Sewa (Tanggal Mulai & Selesai) -->
-            <div class="flex flex-col gap-2 p-4 rounded-xl bg-surface-muted border border-border-subtle/40">
+            <div ref="periodBox" class="flex flex-col gap-2 p-4 rounded-xl bg-surface-muted border border-border-subtle/40 scroll-mt-36">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-on-surface flex items-center gap-1.5">
                   <span class="material-symbols-outlined text-[16px] text-primary">calendar_month</span>
                   Periode Sewa
                 </span>
-                <span class="text-[11px] font-semibold text-primary">{{ activeDays }} hari</span>
+                <span class="text-[12px] font-semibold text-primary">{{ activeDays }} hari</span>
               </div>
 
               <div class="grid grid-cols-2 gap-2">
                 <div class="flex flex-col gap-1">
-                  <label class="text-[10px] font-semibold text-secondary">Tanggal Mulai *</label>
-                  <input
+                  <label for="catalog-cart-1" class="text-[12px] font-semibold text-secondary">Tanggal Mulai *</label>
+                  <input id="catalog-cart-1"
                     :value="rentalPeriod.start_date"
                     @change="applyRentalPeriod('start', $event.target.value)"
                     type="date"
@@ -193,8 +197,8 @@
                   />
                 </div>
                 <div class="flex flex-col gap-1">
-                  <label class="text-[10px] font-semibold text-secondary">Tanggal Selesai *</label>
-                  <input
+                  <label for="catalog-cart-2" class="text-[12px] font-semibold text-secondary">Tanggal Selesai *</label>
+                  <input id="catalog-cart-2"
                     :value="rentalPeriod.end_date"
                     @change="applyRentalPeriod('end', $event.target.value)"
                     type="date"
@@ -204,15 +208,15 @@
                 </div>
               </div>
 
-              <p v-if="periodError" class="text-[11px] text-error font-semibold flex items-center gap-1">
+              <p v-if="periodError" role="alert" class="text-[12px] text-error font-semibold flex items-center gap-1">
                 <span class="material-symbols-outlined text-[14px]">error</span>
                 <span>{{ periodError }}</span>
               </p>
-              <p v-else-if="!rentalPeriod.start_date || !rentalPeriod.end_date" class="text-[11px] text-primary font-semibold flex items-center gap-1">
+              <p v-else-if="!rentalPeriod.start_date || !rentalPeriod.end_date" class="text-[12px] text-primary font-semibold flex items-center gap-1">
                 <span class="material-symbols-outlined text-[14px]">info</span>
                 <span>Lengkapi tanggal mulai dan selesai sewa untuk menghitung total.</span>
               </p>
-              <p v-else class="text-[10px] text-secondary leading-relaxed">
+              <p v-else class="text-[12px] text-secondary leading-relaxed">
                 Ketersediaan unit tetap dikonfirmasi admin via WhatsApp.
               </p>
             </div>
@@ -220,23 +224,28 @@
             <!-- Price Breakdown -->
             <div class="flex flex-col gap-2 p-4 rounded-xl bg-surface-muted border border-border-subtle/40">
               <div class="flex items-center justify-between text-xs text-secondary">
-                <span>Total Sewa Peralatan ({{ totalQty }} Unit × {{ activeDays }} Hari)</span>
+                <span>Total Sewa Alat ({{ totalQty }} Unit × {{ activeDays }} Hari)</span>
                 <span class="font-semibold text-on-surface tabular-nums">{{ formatCurrency(subtotal) }}</span>
               </div>
               <div class="flex items-center justify-between text-xs text-secondary">
                 <span>Biaya Layanan & Asuransi QC</span>
                 <span class="font-bold text-whatsapp-cta">GRATIS (Rp 0)</span>
               </div>
+              <div v-if="discount > 0" class="flex items-center justify-between text-xs text-secondary">
+                <span>Potongan Promo (perkiraan)</span>
+                <span class="font-semibold text-whatsapp-cta tabular-nums">-{{ formatCurrency(discount) }}</span>
+              </div>
               <div class="flex items-center justify-between pt-2 mt-1 border-t border-border-subtle/40 font-bold text-sm text-on-surface">
                 <span>Total Estimasi</span>
-                <span class="text-base text-primary tabular-nums">{{ formatCurrency(subtotal) }}</span>
+                <span class="text-base text-primary tabular-nums">{{ formatCurrency(subtotal - discount) }}</span>
               </div>
+              <p v-if="discount > 0" class="text-xs text-secondary">Potongan pasti dihitung saat admin menyetujui booking.</p>
             </div>
 
             <!-- Input Nama Pemesan (Optional untuk format WA) -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-secondary">Nama Anda (Opsional untuk Format Chat):</label>
-              <input 
+              <label for="catalog-cart-3" class="text-xs font-semibold text-secondary">Nama Anda (Opsional untuk Format Chat):</label>
+              <input id="catalog-cart-3" 
                 v-model="customerName"
                 type="text" 
                 placeholder="Contoh: Muhammad Fikri" 
@@ -249,11 +258,11 @@
               <div class="flex items-center justify-between text-xs text-secondary">
                 <span class="flex items-center gap-1 font-semibold">
                   <span class="material-symbols-outlined text-[16px]">terminal</span>
-                  Preview Format WhatsApp
+                  Pratinjau Pesan WhatsApp
                 </span>
-                <span class="text-[11px]">Siap Tempel (Paste)</span>
+                <span class="text-[12px]">Siap Ditempel</span>
               </div>
-              <pre class="bg-surface-muted p-3.5 rounded-xl font-mono text-[11px] leading-relaxed text-on-surface whitespace-pre-wrap select-all max-h-44 overflow-y-auto border border-border-subtle/40">{{ formattedWaMessage }}</pre>
+              <pre class="bg-surface-muted p-3.5 rounded-xl font-mono text-[12px] leading-relaxed text-on-surface whitespace-pre-wrap select-all max-h-44 overflow-y-auto border border-border-subtle/40">{{ formattedWaMessage }}</pre>
             </div>
 
             <!-- Tombol Aksi: SALIN DAFTAR KERANJANG (Sesuai Alur Khusus User) -->
@@ -288,14 +297,14 @@
 
               <button 
                 type="button"
-                @click="clearCart"
-                class="text-xs text-secondary hover:text-error transition-colors py-1 text-center"
+                @click="askClearCart"
+                class="text-xs text-secondary hover:text-error transition-colors py-3 text-center"
               >
                 Kosongkan Keranjang
               </button>
             </div>
 
-            <div class="text-[11px] text-secondary text-center">
+            <div class="text-[12px] text-secondary text-center">
               Respon admin rata-rata 3 - 5 menit pada jam kerja studio.
             </div>
           </div>
@@ -312,14 +321,19 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { nextTick, ref, computed } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import CatalogLayout from '@/Layouts/CatalogLayout.vue';
 import WhatsAppModal from '@/Components/WhatsAppModal.vue';
 import { useCart } from '@/Composables/useCart';
+import { useConfirm } from '@/Composables/useConfirm';
 
 const props = defineProps({
   partnerships: {
+    type: Array,
+    default: () => [],
+  },
+  promotions: {
     type: Array,
     default: () => [],
   },
@@ -328,12 +342,40 @@ const props = defineProps({
 const page = usePage();
 const shop = computed(() => page.props.shop || {});
 
-const { items, cartCount, totalQty, activeDays, rentalPeriod, subtotal, removeItem, setDuration, setQty, setRentalPeriod, validateRentalPeriod, clearCart, formatCurrency, generateWhatsAppText, unitPrice, itemSubtotal, MIN_QTY, MAX_QTY, buildWhatsAppUrl, normalizeWhatsAppNumber } = useCart();
+const { items, cartCount, totalQty, activeDays, rentalPeriod, subtotal, removeItem, setDuration, setQty, setRentalPeriod, validateRentalPeriod, clearCart, formatCurrency, generateWhatsAppText, unitPrice, itemSubtotal, promoDiscount, MIN_QTY, MAX_QTY, buildWhatsAppUrl, normalizeWhatsAppNumber } = useCart();
+
+const { confirmAction } = useConfirm();
+
+/** Tampilkan jumlah yang benar-benar dihitung, walau angka yang diketik di luar 1-99. */
+const changeQty = (item, input) => {
+  setQty(item.id, input.value);
+  input.value = item.qty;
+};
+
+const discount = computed(() => promoDiscount(props.promotions));
 
 const customerName = ref('');
 const waModalRef = ref(null);
 const csrfToken = computed(() => page.props.csrf_token || '');
 const periodError = ref('');
+const periodBox = ref(null);
+
+/** Bawa pengunjung ke kotak Periode Sewa, tempat pesan kesalahan muncul. */
+const showPeriodError = async (message, focusInput = true) => {
+  periodError.value = message;
+  await nextTick();
+  periodBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (!focusInput) return;
+
+  const [start, end] = periodBox.value?.querySelectorAll('input') || [];
+  (rentalPeriod.value.start_date && !rentalPeriod.value.end_date ? end : start)?.focus({ preventScroll: true });
+};
+
+const askClearCart = async () => {
+  if (await confirmAction('Kosongkan keranjang?', { message: 'Semua alat di keranjang akan dihapus.', confirmLabel: 'Ya, Kosongkan' })) {
+    clearCart();
+  }
+};
 
 const todayISO = computed(() => {
   const now = new Date();
@@ -368,7 +410,7 @@ const ensurePeriod = () => {
   periodError.value = error || '';
 
   if (error) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showPeriodError(error);
     return false;
   }
 
@@ -400,6 +442,7 @@ const downloadRentalNote = () => {
   addField('customer_name', customerName.value.trim());
   addField('start_date', rentalPeriod.value.start_date);
   addField('end_date', rentalPeriod.value.end_date);
+  addField('discount', discount.value);
 
   items.value.forEach((item, index) => {
     const isHalf = item.duration === '12_jam';
@@ -415,7 +458,7 @@ const downloadRentalNote = () => {
 };
 
 const formattedWaMessage = computed(() => {
-  return generateWhatsAppText(shop.value.name, customerName.value.trim() || '[Nama Anda]');
+  return generateWhatsAppText(shop.value.name, customerName.value.trim() || '[Nama Anda]', discount.value);
 });
 
 /** Nomor tujuan WA admin, diambil dari menu Info Toko. */
@@ -433,8 +476,7 @@ const sendToWhatsApp = () => {
   if (!ensurePeriod()) return;
 
   if (!hasWhatsAppNumber.value) {
-    periodError.value = 'Nomor WhatsApp toko belum diatur. Hubungi admin untuk melengkapinya di menu Info Toko.';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showPeriodError('Nomor WhatsApp toko belum diatur. Hubungi admin untuk melengkapinya di menu Info Toko.', false);
     return;
   }
 
@@ -444,8 +486,8 @@ const sendToWhatsApp = () => {
 /**
  * Alur khusus dari permintaan user:
  * 1. Customer memencet tombol "salin daftar keranjang"
- * 2. Muncul pop-up "Berhasil di salin!"
- * 3. Muncul pesan susulan "silahkan hubungi admin untuk melakukan pemesanan"
+ * 2. Muncul pop-up "Berhasil disalin!"
+ * 3. Muncul pesan susulan "silakan hubungi admin untuk melakukan pemesanan"
  * 4. Di bawah ada tombol batal dan hubungi (ke WA admin)
  */
 const handleCopyCartList = async () => {

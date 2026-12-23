@@ -1,20 +1,21 @@
 <template>
   <AdminLayout>
+    <Head :title="invoice.invoice_number" />
     <div class="flex flex-col gap-6 w-full max-w-3xl mx-auto pb-12">
 
       <!-- Action Bar (tidak ikut tercetak) -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
         <div class="flex items-center gap-3">
-          <Link href="/admin/invoice" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
+          <Link prefetch aria-label="Kembali" href="/admin/invoice" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
             <span class="material-symbols-outlined text-[20px]">arrow_back</span>
           </Link>
           <div>
             <h1 class="font-headline-lg text-xl font-bold text-on-surface">Detail Invoice</h1>
-            <p class="text-xs text-secondary mt-0.5">Pratinjau resmi invoice siap cetak & kirim WhatsApp.</p>
+            <p class="text-sm text-secondary mt-0.5">Pratinjau resmi invoice siap cetak & kirim WhatsApp.</p>
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap sm:flex-nowrap sm:shrink-0 items-center gap-2">
           <button
             type="button"
             @click="printInvoice"
@@ -60,38 +61,38 @@
         </div>
 
         <div class="flex flex-col gap-1">
-          <label class="text-xs font-semibold text-secondary">Nama Penerima</label>
-          <input v-model="paymentForm.recipient_name" type="text" required maxlength="50" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none" />
-          <span v-if="paymentForm.errors.recipient_name" class="text-[11px] text-error">{{ paymentForm.errors.recipient_name }}</span>
+          <label for="invoices-show-1" class="text-xs font-semibold text-secondary">Nama Penerima</label>
+          <input id="invoices-show-1" v-model="paymentForm.recipient_name" type="text" required maxlength="50" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none" />
+          <span v-if="paymentForm.errors.recipient_name" class="text-[12px] text-error">{{ paymentForm.errors.recipient_name }}</span>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-secondary">Diskon</label>
+            <label for="invoices-show-2" class="text-xs font-semibold text-secondary">Diskon</label>
             <div class="flex gap-2">
-              <select v-model="paymentForm.discount_type" class="px-2 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none">
+              <select id="invoices-show-2" v-model="paymentForm.discount_type" class="px-2 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none">
                 <option value="nominal">Rp</option>
                 <option value="percent">%</option>
               </select>
-              <input v-model.number="paymentForm.discount_value" type="number" min="0" :max="paymentForm.discount_type === 'percent' ? 100 : Number(invoice.subtotal)" step="any" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none" />
+              <input aria-label="Nilai diskon" v-model.number="paymentForm.discount_value" type="number" min="0" :max="paymentForm.discount_type === 'percent' ? 100 : Number(invoice.subtotal)" step="any" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none" />
             </div>
-            <span v-if="paymentForm.errors.discount_value" class="text-[11px] text-error">{{ paymentForm.errors.discount_value }}</span>
+            <span v-if="paymentForm.errors.discount_value" class="text-[12px] text-error">{{ paymentForm.errors.discount_value }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-secondary">Status Pembayaran</label>
-            <select v-model="paymentForm.payment_status" @change="onStatusChange" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none">
+            <label for="invoices-show-3" class="text-xs font-semibold text-secondary">Status Pembayaran</label>
+            <select id="invoices-show-3" v-model="paymentForm.payment_status" @change="onStatusChange" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none">
               <option value="unpaid">Belum Lunas</option>
               <option value="down_payment">Uang Muka (DP Terbayar)</option>
               <option value="paid">Lunas</option>
             </select>
-            <span v-if="paymentForm.errors.payment_status" class="text-[11px] text-error">{{ paymentForm.errors.payment_status }}</span>
+            <span v-if="paymentForm.errors.payment_status" class="text-[12px] text-error">{{ paymentForm.errors.payment_status }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-xs font-semibold text-secondary">Uang Muka / DP (Rp)</label>
-            <input v-model.number="paymentForm.down_payment" type="number" min="0" step="any" :disabled="paymentForm.payment_status === 'unpaid'" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none disabled:opacity-60" />
-            <span v-if="paymentForm.errors.down_payment" class="text-[11px] text-error">{{ paymentForm.errors.down_payment }}</span>
+            <label for="invoices-show-4" class="text-xs font-semibold text-secondary">Uang Muka / DP (Rp)</label>
+            <input id="invoices-show-4" v-model.number="paymentForm.down_payment" type="number" min="0" step="any" :disabled="paymentForm.payment_status === 'unpaid'" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none disabled:opacity-60" />
+            <span v-if="paymentForm.errors.down_payment" class="text-[12px] text-error">{{ paymentForm.errors.down_payment }}</span>
           </div>
         </div>
 
@@ -104,25 +105,25 @@
       </form>
 
       <!-- Dokumen Invoice -->
-      <div id="invoice-print" class="relative bg-surface-clean rounded-2xl shadow-sm border border-border-subtle p-8 flex flex-col gap-6 overflow-hidden">
+      <div id="invoice-print" class="relative bg-surface-clean rounded-2xl shadow-sm border border-border-subtle p-5 sm:p-8 flex flex-col gap-6 overflow-hidden">
 
         <!-- Header Toko -->
-        <div class="flex items-start justify-between border-b border-border-subtle pb-4 gap-4">
+        <div class="flex flex-col sm:flex-row print:flex-row items-start justify-between border-b border-border-subtle pb-4 gap-4">
           <div class="flex items-center gap-3">
             <img v-if="shop.logo_url" :src="shop.logo_url" :alt="shop.name" class="h-10 w-auto object-contain" />
             <div class="flex flex-col">
               <span class="font-bold text-sm text-on-surface">{{ shop.name }}</span>
-              <span class="text-[11px] text-secondary max-w-xs">{{ shop.address }}</span>
-              <span class="text-[11px] text-secondary">{{ shop.phone_number }}</span>
+              <span class="text-[12px] text-secondary max-w-xs">{{ shop.address }}</span>
+              <span class="text-[12px] text-secondary">{{ shop.phone_number }}</span>
             </div>
           </div>
-          <div class="flex flex-col items-end text-right">
+          <div class="flex flex-col sm:items-end sm:text-right print:items-end print:text-right">
             <span class="font-mono text-sm font-bold text-primary">{{ invoice.invoice_number }}</span>
-            <Link v-if="invoice.booking_code" :href="`/admin/booking/batch/${invoice.booking_code}`" class="text-[11px] text-primary font-bold hover:underline">
+            <Link prefetch v-if="invoice.booking_code" :href="`/admin/booking/batch/${invoice.booking_code}`" class="text-[12px] text-primary font-bold hover:underline">
               Booking: {{ invoice.booking_code }}
             </Link>
-            <span class="text-[11px] text-secondary">Diterbitkan: {{ formatDate(invoice.invoice_date) }}</span>
-            <span v-if="invoice.due_date" class="text-[11px] text-secondary">Jatuh Tempo: {{ formatDate(invoice.due_date) }}</span>
+            <span class="text-[12px] text-secondary">Diterbitkan: {{ formatDate(invoice.invoice_date) }}</span>
+            <span v-if="invoice.due_date" class="text-[12px] text-secondary">Jatuh Tempo: {{ formatDate(invoice.due_date) }}</span>
           </div>
         </div>
 
@@ -131,7 +132,7 @@
           <div class="flex items-center gap-2">
             <h2 class="font-headline-sm text-lg font-bold text-on-surface uppercase tracking-wide">Invoice Preview</h2>
             <span
-              class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+              class="px-2.5 py-0.5 rounded-full text-[12px] font-bold uppercase tracking-wider"
               :class="statusClass"
             >
               {{ statusText }}
@@ -141,8 +142,8 @@
 
         <!-- Customer -->
         <div class="p-4 rounded-xl bg-surface-muted flex flex-col gap-1 text-xs">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Diterbitkan Kepada:</span>
-          <Link v-if="invoice.borrower?.id" :href="`/admin/peminjam/${invoice.borrower.id}`" class="font-bold text-sm text-on-surface hover:text-primary transition-colors">{{ recipientName }}</Link>
+          <span class="text-[12px] font-bold uppercase tracking-wider text-secondary">Diterbitkan Kepada:</span>
+          <Link prefetch v-if="invoice.borrower?.id" :href="`/admin/peminjam/${invoice.borrower.id}`" class="font-bold text-sm text-on-surface hover:text-primary transition-colors">{{ recipientName }}</Link>
           <span v-else class="font-bold text-sm text-on-surface">{{ recipientName }}</span>
           <span class="text-secondary">{{ invoice.borrower?.whatsapp_number }} • {{ invoice.borrower?.email }}</span>
           <span class="text-secondary">{{ invoice.borrower?.address }}</span>
@@ -151,9 +152,9 @@
         <!-- Tabel Item -->
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs">
-            <thead class="border-b border-border-subtle text-secondary font-bold uppercase text-[10px]">
+            <thead class="border-b border-border-subtle text-secondary font-bold uppercase text-[12px]">
               <tr>
-                <th class="py-2">Deskripsi Gear</th>
+                <th class="py-2">Nama Alat</th>
                 <th class="py-2">Durasi</th>
                 <th class="py-2 text-right">Harga Satuan</th>
                 <th class="py-2 text-center">Qty</th>
@@ -197,15 +198,15 @@
         </div>
 
         <!-- Syarat & Ketentuan Invoice -->
-        <div class="pt-3 border-t border-border-subtle text-[11px] text-secondary flex flex-col gap-1">
-          <span class="text-[10px] font-bold uppercase tracking-wider text-secondary">Syarat dan Ketentuan</span>
+        <div class="pt-3 border-t border-border-subtle text-[12px] text-secondary flex flex-col gap-1">
+          <span class="text-[12px] font-bold uppercase tracking-wider text-secondary">Syarat dan Ketentuan</span>
           <p class="leading-relaxed whitespace-pre-line">
             {{ shop.invoice_terms || 'Barang sewa wajib dikembalikan sesuai tanggal yang disepakati. Kerusakan atau kehilangan menjadi tanggung jawab penyewa.' }}
           </p>
         </div>
 
         <!-- Footer Ref -->
-        <div class="flex items-center justify-between border-t border-border-subtle pt-3 text-[11px] text-secondary gap-3">
+        <div class="flex items-center justify-between border-t border-border-subtle pt-3 text-[12px] text-secondary gap-3">
           <span class="flex items-center gap-1.5">
             <span class="material-symbols-outlined text-[16px] text-whatsapp-cta">verified</span>
             {{ invoice.notes || 'Pembayaran terverifikasi oleh admin studio.' }}
@@ -214,7 +215,7 @@
         </div>
 
         <!-- Pembuat Invoice -->
-        <div class="text-[11px] text-secondary">
+        <div class="text-[12px] text-secondary">
           Dibuat oleh: <strong class="text-on-surface">{{ invoice.creator?.name || 'Admin' }}</strong>
           <span v-if="invoice.recipient_name"> &bull; Penerima: <strong class="text-on-surface">{{ invoice.recipient_name }}</strong></span>
         </div>
@@ -232,9 +233,12 @@
 
 <script setup>
 import { computed } from 'vue';
-import { Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   invoice: {
@@ -279,8 +283,8 @@ const submitPayment = () => {
   });
 };
 
-const markPaid = () => {
-  if (!confirm(`Tandai invoice ${props.invoice.invoice_number} sebagai Lunas?`)) return;
+const markPaid = async () => {
+  if (!(await confirmAction(`Tandai invoice ${props.invoice.invoice_number} sebagai Lunas?`, { confirmLabel: 'Ya, Tandai Lunas' }))) return;
   // Hanya status yang berubah; isian lain yang belum disimpan tidak ikut terkirim.
   Object.assign(paymentForm, paymentValues(), { payment_status: 'paid' });
   submitPayment();

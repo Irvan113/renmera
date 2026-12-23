@@ -6,7 +6,7 @@ return [
 
     'driver' => env('SESSION_DRIVER', 'file'),
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => min(60, max(30, (int) env('SESSION_LIFETIME', 60))),
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

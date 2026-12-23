@@ -96,6 +96,23 @@ const itemSubtotal = (item) => {
     return unitPrice(item) * clampQty(item.qty) * rentalDays(item.start_date, item.end_date);
 };
 
+/**
+ * Perkiraan potongan promo untuk satu baris keranjang, mengikuti aturan invoice:
+ * satu alat mendapat satu promo terbesar. Paket kombo sudah berharga khusus.
+ */
+const itemPromoDiscount = (item, promotions) => {
+    if (String(item.id).startsWith('combo-')) return 0;
+
+    const promo = promotions.find((p) => p.product_ids.length === 0 || p.product_ids.includes(Number(item.id)));
+    if (!promo) return 0;
+
+    const total = itemSubtotal(item);
+    return Math.min(total, Math.round((total * promo.percentage) / 100));
+};
+
+/** Persentase tanpa nol di belakang koma, misalnya 20 atau 12,5. */
+const formatPercent = (value) => (Number(value) || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+
 export function useCart() {
     const cartCount = computed(() => items.value.length);
 
@@ -121,6 +138,11 @@ export function useCart() {
     const subtotal = computed(() => {
         return items.value.reduce((total, item) => total + itemSubtotal(item), 0);
     });
+
+    /** Total perkiraan potongan promo. `promotions` diurutkan dari yang terbesar. */
+    const promoDiscount = (promotions) => {
+        return items.value.reduce((sum, item) => sum + itemPromoDiscount(item, promotions), 0);
+    };
 
     const addItem = (product, duration = '24_jam', qty = 1) => {
         const existingIndex = items.value.findIndex((i) => i.id === product.id);
@@ -259,10 +281,10 @@ export function useCart() {
         });
     };
 
-    const generateWhatsAppText = (shopName = 'CinemaGear Hub', customerName = '[Nama Anda]') => {
+    const generateWhatsAppText = (shopName = 'CinemaGear Hub', customerName = '[Nama Anda]', discount = 0) => {
         const period = rentalPeriod.value;
 
-        let text = `*Halo Admin ${shopName},* Saya ingin sewa peralatan berikut:\n\n`;
+        let text = `*Halo Admin ${shopName},* Saya ingin sewa alat berikut:\n\n`;
 
         items.value.forEach((item, index) => {
             const durationLabel = item.duration === '12_jam' ? '12 Jam' : '24 Jam';
@@ -271,7 +293,10 @@ export function useCart() {
         });
 
         text += `\n*Total Unit:* ${totalQty.value} unit\n`;
-        text += `*Total Estimasi:* ${formatCurrency(subtotal.value)}\n`;
+        if (discount > 0) {
+            text += `*Potongan Promo (perkiraan):* -${formatCurrency(discount)}\n`;
+        }
+        text += `*Total Estimasi:* ${formatCurrency(subtotal.value - discount)}\n`;
 
         if (period.start_date && period.end_date) {
             text += `*Periode Sewa:* ${formatDate(period.start_date)} s.d. ${formatDate(period.end_date)} (${period.days} hari)\n`;
@@ -307,6 +332,8 @@ export function useCart() {
         rentalDays,
         unitPrice,
         itemSubtotal,
+        promoDiscount,
+        formatPercent,
         MIN_QTY,
         MAX_QTY,
     };

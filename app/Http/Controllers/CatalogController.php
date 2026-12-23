@@ -9,6 +9,7 @@ use App\Models\ComboPackage;
 use App\Models\Partnership;
 use App\Models\Product;
 use App\Models\Promotion;
+use App\Support\ValidationRules;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,10 +22,11 @@ class CatalogController extends Controller
      */
     public function index(Request $request): Response
     {
+        ValidationRules::validateSearch($request);
+
         $selectedCategory = $request->query('kategori');
-        // SRS 6.1-d-7: kata kunci pencarian maksimal 50 karakter.
         $searchQuery = $request->query('search');
-        $searchQuery = is_string($searchQuery) ? mb_substr(trim($searchQuery), 0, 50) : null;
+        $searchQuery = is_string($searchQuery) ? trim($searchQuery) : null;
         $sortBy = $request->query('sort', 'latest');
 
         // Query Products
@@ -132,8 +134,16 @@ class CatalogController extends Controller
     {
         $partnerships = Partnership::orderBy('sort_order')->limit(20)->get();
 
+        // Untuk perkiraan potongan; urutannya sama dengan InvoiceService::promoDiscount.
+        $promotions = Promotion::currentlyActive()->orderByDesc('discount_percentage')->orderBy('id')->get()
+            ->map(fn (Promotion $promo) => [
+                'percentage' => (float) $promo->discount_percentage,
+                'product_ids' => array_map('intval', $promo->applicable_product_ids ?? []),
+            ]);
+
         return Inertia::render('Catalog/Cart', [
             'partnerships' => $partnerships,
+            'promotions' => $promotions,
         ]);
     }
 }

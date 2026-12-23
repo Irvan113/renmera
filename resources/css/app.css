@@ -26,3 +26,61 @@
 .tabular-nums {
     font-variant-numeric: tabular-nums;
 }
+
+/* Isian form: 14 px di layar lebar, 16 px di ponsel agar iPhone tidak memperbesar layar */
+input.text-xs,
+select.text-xs,
+textarea.text-xs {
+    font-size: 0.875rem;
+}
+
+@media (max-width: 767px) {
+    input:not([type='checkbox']):not([type='radio']):not([type='file']),
+    select,
+    textarea {
+        font-size: 1rem !important;
+    }
+}
+
+/* Sembunyikan batang gulir pada baris yang digeser ke samping */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* Animasi muncul untuk jendela dan notifikasi */
+@keyframes enter {
+    from {
+        opacity: 0;
+        transform: translateY(var(--enter-y, 0)) scale(var(--enter-scale, 1));
+    }
+}
+
+.animate-in {
+    animation: enter 200ms ease-out;
+}
+
+.zoom-in-95 {
+    --enter-scale: 0.95;
+}
+
+.zoom-in {
+    --enter-scale: 0.5;
+}
+
+.slide-in-from-top-4 {
+    --enter-y: -1rem;
+}
+
+.slide-in-from-bottom-3 {
+    --enter-y: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .animate-in {
+        animation: none;
+    }
+}

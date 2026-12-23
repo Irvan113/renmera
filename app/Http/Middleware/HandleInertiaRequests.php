@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\BookingConflict;
 use App\Models\ShopSetting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -36,6 +37,10 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        // Satu query untuk semua info toko, karena dibagikan ke setiap halaman.
+        $settings = ShopSetting::pluck('value', 'key');
+        $shop = fn (string $key, ?string $default) => $settings->has($key) ? $settings[$key] : $default;
+
         return array_merge(parent::share($request), [
             'auth' => [
                 'user' => $request->user() ? [
@@ -47,18 +52,23 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'shop' => [
-                'name' => ShopSetting::get('shop_name', 'CinemaGear Hub'),
-                'tagline' => ShopSetting::get('shop_tagline', 'Studio Rental • Jakarta Selatan'),
-                'logo_url' => ShopSetting::get('logo_url', '/storage/brand/logo.svg'),
-                'whatsapp_number' => ShopSetting::get('whatsapp_number', '6281234567890'),
-                'phone_number' => ShopSetting::get('phone_number', '+62 812-3456-7890'),
-                'instagram_account' => ShopSetting::get('instagram_account', '@cinemagear.rental'),
-                'address' => ShopSetting::get('address', 'Kemang Timur, Jakarta Selatan'),
-                'contact_person' => ShopSetting::get('contact_person', 'Admin CinemaGear'),
-                'operational_hours' => ShopSetting::get('operational_hours', 'Senin - Minggu (08:00 - 21:00 WIB)'),
-                'description' => ShopSetting::get('shop_description', 'Pusat penyewaan kamera sinema & studio gear terkalibrasi di Jakarta.'),
-                'invoice_terms' => ShopSetting::get('invoice_terms', ''),
+                'name' => $shop('shop_name', 'CinemaGear Hub'),
+                'tagline' => $shop('shop_tagline', 'Studio Rental • Jakarta Selatan'),
+                'logo_url' => $shop('logo_url', '/storage/brand/logo.svg'),
+                'whatsapp_number' => $shop('whatsapp_number', '6281234567890'),
+                'phone_number' => $shop('phone_number', '+62 812-3456-7890'),
+                'instagram_account' => $shop('instagram_account', '@cinemagear.rental'),
+                'address' => $shop('address', 'Kemang Timur, Jakarta Selatan'),
+                'contact_person' => $shop('contact_person', ''),
+                'operational_hours' => $shop('operational_hours', 'Senin - Minggu (08:00 - 21:00 WIB)'),
+                'description' => $shop('shop_description', 'Pusat penyewaan kamera sinema & studio gear terkalibrasi di Jakarta.'),
+                'invoice_terms' => $shop('invoice_terms', ''),
             ],
+            // Jumlah laporan bentrok yang belum ditangani, untuk penanda di menu
+            // Superadmin. Penanda ini tidak boleh membuat halaman lain gagal dibuka.
+            'open_conflicts' => fn () => $request->user()?->isSuperAdmin()
+                ? rescue(fn () => BookingConflict::open()->count(), 0)
+                : 0,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

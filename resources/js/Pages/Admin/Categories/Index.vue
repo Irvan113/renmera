@@ -1,11 +1,12 @@
 <template>
   <AdminLayout>
+    <Head title="Kelola Kategori" />
     <div class="flex flex-col gap-8 w-full max-w-5xl mx-auto">
       
       <!-- Top Title -->
       <div>
-        <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Kategori Peralatan</h1>
-        <p class="text-xs text-secondary mt-0.5">
+        <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Kategori Alat</h1>
+        <p class="text-sm text-secondary mt-0.5">
           Kategori ini berfungsi otomatis sebagai blok tombol filter di etalase katalog pelanggan.
         </p>
       </div>
@@ -21,8 +22,8 @@
 
           <form @submit.prevent="submit" class="flex flex-col gap-4">
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Nama Kategori *</label>
-              <input 
+              <label for="categories-1" class="text-xs font-semibold text-on-surface">Nama Kategori *</label>
+              <input id="categories-1" 
                 v-model="form.name"
                 type="text" 
                 required
@@ -33,9 +34,9 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Ikon Kategori</label>
+              <label for="categories-2" class="text-xs font-semibold text-on-surface">Ikon Kategori</label>
               <div class="flex items-center gap-2">
-                <select
+                <select id="categories-2"
                   v-model="form.icon"
                   class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
                 >
@@ -50,8 +51,8 @@
             </div>
 
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Keterangan Subtitle</label>
-              <input 
+              <label for="categories-3" class="text-xs font-semibold text-on-surface">Keterangan Subtitle</label>
+              <input id="categories-3" 
                 v-model="form.description"
                 type="text" 
                 placeholder="Contoh: Cinema, Prime, Wireless, dll"
@@ -93,14 +94,14 @@
               </div>
 
               <div class="flex items-center gap-3">
-                <span class="px-2.5 py-1 rounded-full bg-surface-muted text-[11px] font-semibold text-secondary">
+                <span class="px-2.5 py-1 rounded-full bg-surface-muted text-[12px] font-semibold text-secondary">
                   {{ cat.products_count || 0 }} Alat
                 </span>
                 <button 
                   type="button" 
                   @click="deleteCategory(cat)"
                   class="p-1.5 rounded-lg text-secondary hover:text-error hover:bg-error-container/40 transition-colors"
-                  title="Hapus Kategori"
+                  title="Hapus Kategori" aria-label="Hapus Kategori"
                 >
                   <span class="material-symbols-outlined text-[18px]">delete</span>
                 </button>
@@ -114,8 +115,11 @@
 </template>
 
 <script setup>
-import { useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   categories: {
@@ -154,8 +158,8 @@ const submit = () => {
   });
 };
 
-const deleteCategory = (cat) => {
-  if (confirm(`Apakah Anda yakin ingin menghapus kategori '${cat.name}'?`)) {
+const deleteCategory = async (cat) => {
+  if (await confirmAction(`Hapus kategori '${cat.name}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/kategori/${cat.id}`);
   }
 };

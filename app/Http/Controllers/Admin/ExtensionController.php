@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Extension;
 use App\Models\Rental;
+use App\Services\BookingConflictService;
 use App\Services\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -12,8 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 class ExtensionController extends Controller
 {
-    public function __construct(private readonly InvoiceService $invoiceService)
-    {
+    public function __construct(
+        private readonly InvoiceService $invoiceService,
+        private readonly BookingConflictService $conflictService,
+    ) {
     }
 
     /**
@@ -54,7 +57,7 @@ class ExtensionController extends Controller
         }
 
         if (! DB::transaction(fn () => $rental->hasStockFor($oldEnd, $newEnd))) {
-            return back()->with('error', $this->conflictMessage($rental));
+            return back()->with('error', $this->reportConflict($rental, $oldEnd, $newEnd));
         }
 
         // Biaya tambahan dihitung otomatis dari jumlah hari tambahan.
@@ -103,7 +106,7 @@ class ExtensionController extends Controller
             }
 
             if (! $rental->hasStockFor($extension->old_end_date, $extension->new_end_date)) {
-                return [$this->conflictMessage($rental), null];
+                return [$this->reportConflict($rental, $extension->old_end_date, $extension->new_end_date), null];
             }
 
             $extension->update([
@@ -139,7 +142,8 @@ class ExtensionController extends Controller
             return '';
         }
 
-        $amount = 'Rp'.number_format($fee, 0, ',', '.');
+        $rupiah = fn (float $value) => 'Rp'.number_format($value, 0, ',', '.');
+        $amount = $rupiah($fee);
         $invoice = $this->invoiceService->findForRental($rental);
 
         if (! $invoice) {
@@ -148,20 +152,33 @@ class ExtensionController extends Controller
 
         $quantity = max(1, (int) $rental->quantity);
 
+        // Sama seperti saat ACC, promo hanya dipakai bila masih berlaku ketika disetujui.
+        $promo = $this->invoiceService->promoDiscount(collect([
+            $rental->replicate()->fill(['rental_fee' => $fee]),
+        ]));
+
         $this->invoiceService->addLine($invoice, [
             'name' => 'Perpanjangan '.($rental->product->name ?? 'Alat Rental'),
             'duration' => "+{$extension->additional_days} Hari",
             'price' => round($fee / $quantity, 2),
             'qty' => $quantity,
             'subtotal' => $fee,
-        ]);
+        ], $promo['amount']);
+
+        if ($promo['amount'] > 0) {
+            return " Biaya tambahan {$amount} dipotong promo {$promo['label']} {$rupiah($promo['amount'])}, jadi {$rupiah($fee - $promo['amount'])} masuk ke invoice {$invoice->invoice_number}.";
+        }
 
         return " Biaya tambahan {$amount} sudah masuk ke invoice {$invoice->invoice_number}.";
     }
 
-    private function conflictMessage(Rental $rental): string
+    /**
+     * Laporkan bentrok ke Superadmin, lalu kembalikan pesannya untuk admin.
+     */
+    private function reportConflict(Rental $rental, $oldEnd, $newEnd): string
     {
-        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan.";
+        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan."
+            .$this->conflictService->reportRental('perpanjangan', $rental, $oldEnd, $newEnd);
     }
 
     /**

@@ -28,9 +28,12 @@ class BorrowerController extends Controller
 
     public function index(Request $request): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        ValidationRules::validateSearch($request, [
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
 
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search'));
+        $date = $request->query('date');
 
         $query = Borrower::query()
             ->withCount([
@@ -46,12 +49,27 @@ class BorrowerController extends Controller
                 'invoices as invoices_count',
             ]);
 
-        if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
+        // SRS 6.1-g-6: cari berdasarkan ID, nama, nomor WhatsApp, atau tanggal pinjam.
+        if (preg_match('/^#(\d{1,18})$/', $search, $match)) {
+            $query->whereKey((int) $match[1]);
+        } elseif ($search !== '') {
+            $id = preg_match('/^\d{1,18}$/', $search) ? (int) $search : null;
+
+            $query->where(function ($q) use ($search, $id) {
+                $q->when($id, fn ($q) => $q->whereKey($id))
+                  ->orWhere('name', 'like', "%{$search}%")
                   ->orWhere('whatsapp_number', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%");
+            });
+        }
+
+        // Peminjam yang masa sewanya mencakup tanggal tersebut.
+        if ($date) {
+            $query->whereHas('rentals', function ($q) use ($date) {
+                $q->where('status', '!=', 'cancelled')
+                  ->whereDate('start_date', '<=', $date)
+                  ->whereDate('end_date', '>=', $date);
             });
         }
 
@@ -65,6 +83,7 @@ class BorrowerController extends Controller
             'borrowers' => $borrowers,
             'filters' => [
                 'search' => $search,
+                'date' => $date,
             ],
             'total_borrowers' => Borrower::count(),
         ]);
@@ -75,7 +94,7 @@ class BorrowerController extends Controller
      */
     public function show(Request $request, Borrower $borrower): Response
     {
-        $request->validate(['search' => ValidationRules::SEARCH]);
+        ValidationRules::validateSearch($request);
 
         $rentals = Rental::with(['product'])
             ->where('borrower_id', $borrower->id)

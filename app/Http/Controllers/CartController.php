@@ -22,6 +22,7 @@ class CartController extends Controller
             'customer_name' => ['nullable', 'string', 'max:50'],
             'start_date' => ['nullable', 'date', 'after_or_equal:today'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'discount' => ['nullable', 'numeric', 'min:0'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.duration' => ['nullable', 'string', 'max:50'],
@@ -54,12 +55,15 @@ class CartController extends Controller
 
         $total = collect($items)->sum(fn (array $item) => $item['price'] * $item['qty'] * $days);
 
+        $discount = min($total, (float) ($validated['discount'] ?? 0));
+
         $filename = 'catatan-sewa-'.now()->format('Ymd-His').'.pdf';
 
         return $this->pdf->download('pdf.rental-note', [
             'shop' => $this->pdf->shopData(),
             'items' => $items,
-            'total' => $total,
+            'discount' => $discount,
+            'total' => $total - $discount,
             'customerName' => $validated['customer_name'] ?? null,
             'startDate' => $startDate,
             'endDate' => $endDate,

@@ -1,15 +1,16 @@
 <template>
   <AdminLayout>
+    <Head :title="`Booking ${booking_code}`" />
     <div class="flex flex-col gap-6 w-full max-w-4xl mx-auto pb-12">
 
       <!-- Top Bar -->
       <div class="flex items-center gap-3">
-        <Link href="/admin/booking" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
+        <Link prefetch aria-label="Kembali" href="/admin/booking" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors shadow-xs">
           <span class="material-symbols-outlined text-[20px]">arrow_back</span>
         </Link>
         <div>
           <h1 class="font-headline-lg text-xl font-bold text-on-surface">Detail Booking</h1>
-          <p class="text-xs text-secondary mt-0.5 font-mono">{{ booking_code }}</p>
+          <p class="text-sm text-secondary mt-0.5 font-mono">{{ booking_code }}</p>
         </div>
       </div>
 
@@ -17,7 +18,7 @@
       <section class="bg-surface-clean rounded-2xl p-5 shadow-xs border border-border-subtle/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3">
           <span
-            class="px-3 py-1 rounded-full text-[11px] font-bold"
+            class="px-3 py-1 rounded-full text-[12px] font-bold"
             :class="is_cancelled ? 'bg-error-container text-error' : (has_pending ? 'bg-primary-fixed text-on-primary-fixed' : 'bg-whatsapp-cta/15 text-whatsapp-cta')"
           >
             {{ is_cancelled ? 'Ditolak / Dibatalkan' : (has_pending ? 'Menunggu ACC' : 'Aktif / Disetujui') }}
@@ -47,7 +48,7 @@
           </button>
 
           <template v-if="invoice">
-            <Link
+            <Link prefetch
               :href="`/admin/invoice/${invoice.id}`"
               class="px-4 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-95"
             >
@@ -69,8 +70,8 @@
       <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="bg-surface-clean rounded-2xl p-5 shadow-xs border border-border-subtle/50 flex flex-col gap-2">
           <div class="flex items-center justify-between">
-            <span class="text-[10px] uppercase tracking-wider text-secondary font-bold">Peminjam</span>
-            <Link v-if="borrower?.id" :href="`/admin/peminjam/${borrower.id}`" class="text-[11px] text-primary font-bold hover:underline">Profil Peminjam</Link>
+            <span class="text-[12px] uppercase tracking-wider text-secondary font-bold">Peminjam</span>
+            <Link prefetch v-if="borrower?.id" :href="`/admin/peminjam/${borrower.id}`" class="text-[12px] text-primary font-bold hover:underline">Profil Peminjam</Link>
           </div>
           <span class="font-bold text-sm text-on-surface">{{ borrower?.name }}</span>
           <span class="text-xs text-secondary">{{ borrower?.whatsapp_number }} • {{ borrower?.email }}</span>
@@ -78,7 +79,7 @@
         </div>
 
         <div class="bg-surface-clean rounded-2xl p-5 shadow-xs border border-border-subtle/50 flex flex-col gap-2">
-          <span class="text-[10px] uppercase tracking-wider text-secondary font-bold">Periode Sewa</span>
+          <span class="text-[12px] uppercase tracking-wider text-secondary font-bold">Periode Sewa</span>
           <span class="text-xs text-on-surface flex items-center gap-1.5">
             <span class="material-symbols-outlined text-[16px] text-tertiary">calendar_clock</span>
             {{ formatDateTime(period.start_date) }} s/d {{ formatDateTime(period.end_date) }}
@@ -111,12 +112,12 @@
                 <td class="py-3 px-4">
                   <div class="flex flex-col">
                     <span class="font-bold text-on-surface">{{ rental.product?.name }}</span>
-                    <span class="text-[11px] text-secondary font-mono">{{ rental.product?.model_code || 'SKU' }}</span>
+                    <span class="text-[12px] text-secondary font-mono">{{ rental.product?.model_code || 'SKU' }}</span>
                     <button
                       v-if="['pending', 'active'].includes(rental.status)"
                       type="button"
                       @click="openGearModal(rental)"
-                      class="self-start text-[11px] text-primary font-bold hover:underline"
+                      class="self-start text-[12px] text-primary font-bold hover:underline"
                     >
                       Ganti Alat
                     </button>
@@ -126,7 +127,7 @@
                 <td class="py-3 px-4 text-right tabular-nums">{{ formatCurrency(unitPrice(rental)) }}</td>
                 <td class="py-3 px-4 text-right font-bold tabular-nums">{{ formatCurrency(rental.rental_fee) }}</td>
                 <td class="py-3 px-4 text-center">
-                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold" :class="statusClass(rental.status)">
+                  <span class="px-2.5 py-0.5 rounded-full text-[12px] font-bold" :class="statusClass(rental.status)">
                     {{ rental.status_label }}
                   </span>
                 </td>
@@ -143,7 +144,7 @@
         </div>
       </section>
 
-      <p class="text-[11px] text-secondary">
+      <p class="text-[12px] text-secondary">
         Stok unit yang dipinjam langsung mengurangi ketersediaan alat pada rentang tanggal tersebut. Invoice hanya dapat dicetak setelah booking di-ACC.
       </p>
 
@@ -152,12 +153,12 @@
         v-if="gearRental"
         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/50 backdrop-blur-sm"
       >
-        <form @submit.prevent="submitGear" class="relative w-full max-w-lg bg-surface-clean rounded-2xl shadow-2xl p-6 flex flex-col gap-4 border border-border-subtle">
+        <form @submit.prevent="submitGear" role="dialog" aria-modal="true" class="relative w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto bg-surface-clean rounded-2xl shadow-2xl p-6 flex flex-col gap-4 border border-border-subtle">
           <h3 class="font-bold text-sm text-on-surface">Ganti {{ gearRental.product?.name }} ({{ gearRental.quantity }} unit)</h3>
 
           <div class="flex flex-col gap-1.5">
-            <label class="text-xs font-semibold text-on-surface">Alat Pengganti *</label>
-            <select 
+            <label for="bookings-batch-1" class="text-xs font-semibold text-on-surface">Alat Pengganti *</label>
+            <select id="bookings-batch-1" 
               v-model="gearForm.product_id" 
               required 
               class="w-full px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
@@ -167,14 +168,14 @@
                 {{ p.name }} ({{ formatCurrency(dailyPrice(p)) }} / hari)
               </option>
             </select>
-            <span v-if="gearForm.errors.product_id" class="text-[11px] text-error">{{ gearForm.errors.product_id }}</span>
+            <span v-if="gearForm.errors.product_id" class="text-[12px] text-error">{{ gearForm.errors.product_id }}</span>
           </div>
 
           <div v-if="newGear" class="p-3 bg-surface-muted rounded-xl flex flex-col gap-1 text-xs text-secondary">
             <div class="flex items-center justify-between"><span>Biaya sekarang</span><span class="tabular-nums">{{ formatCurrency(gearRental.rental_fee) }}</span></div>
             <div class="flex items-center justify-between font-bold text-on-surface"><span>Biaya baru ({{ gearDays }} hari)</span><span class="tabular-nums">{{ formatCurrency(newGearFee) }}</span></div>
           </div>
-          <p v-if="invoice && gearRental.status === 'active'" class="text-[11px] text-secondary">
+          <p v-if="invoice && gearRental.status === 'active'" class="text-[12px] text-secondary">
             Selisihnya ditambahkan sebagai baris baru di invoice {{ invoice.invoice_number }}.
           </p>
 
@@ -202,9 +203,13 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
+import { useEscape } from '@/Composables/useEscape';
+import { useConfirm } from '@/Composables/useConfirm';
+
+const { confirmAction } = useConfirm();
 
 const props = defineProps({
   booking_code: String,
@@ -226,6 +231,10 @@ const { formatCurrency, rentalDays } = useCart();
 // Ganti alat
 const gearRental = ref(null);
 const gearForm = useForm({ product_id: '' });
+
+useEscape(() => {
+  gearRental.value = null;
+});
 
 const gearOptions = computed(() => {
   const used = props.rentals.filter((r) => ['pending', 'active'].includes(r.status)).map((r) => r.product_id);
@@ -282,14 +291,14 @@ const formatDateTime = (dtStr) => {
   }) + ' WIB';
 };
 
-const approveBooking = () => {
-  if (confirm('ACC seluruh unit booking ini? Invoice akan otomatis diterbitkan dan siap dicetak.')) {
+const approveBooking = async () => {
+  if (await confirmAction('ACC seluruh unit booking ini?', { message: 'Invoice akan otomatis diterbitkan dan siap dicetak.', confirmLabel: 'Ya, ACC' })) {
     router.post(`/admin/booking/batch/${props.booking_code}/approve`);
   }
 };
 
-const rejectBooking = () => {
-  if (confirm('Tolak seluruh unit booking ini?')) {
+const rejectBooking = async () => {
+  if (await confirmAction('Tolak seluruh unit booking ini?', { confirmLabel: 'Ya, Tolak' })) {
     router.post(`/admin/booking/batch/${props.booking_code}/reject`);
   }
 };

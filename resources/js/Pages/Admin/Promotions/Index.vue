@@ -1,11 +1,12 @@
 <template>
   <AdminLayout>
+    <Head title="Diskon Promosi" />
     <div class="flex flex-col gap-8 w-full max-w-6xl mx-auto pb-12">
       
       <!-- Top Title -->
       <div>
         <h1 class="font-headline-lg text-xl font-bold text-on-surface">Kelola Diskon Promosi & Paket Kombo</h1>
-        <p class="text-xs text-secondary mt-0.5">
+        <p class="text-sm text-secondary mt-0.5">
           Diskon promosi akan tampil di detail barang. Paket kombo akan otomatis muncul di katalog jika ada alat yang dipaketkan.
         </p>
       </div>
@@ -13,12 +14,12 @@
       <!-- SEKSI 1: DISKON PROMOSI (Tampil di Detail Barang) -->
       <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-primary-fixed flex items-center justify-center text-primary">
             <span class="material-symbols-outlined text-[22px]">loyalty</span>
           </div>
           <div>
             <h2 class="font-bold text-base text-on-surface">1. Diskon Promosi (Detail Barang)</h2>
-            <p class="text-xs text-secondary">Diskon ini otomatis tertampil pada kartu penawaran di halaman detail barang katalog.</p>
+            <p class="text-sm text-secondary">Diskon ini otomatis tertampil pada kartu penawaran di halaman detail barang katalog.</p>
           </div>
         </div>
 
@@ -27,20 +28,20 @@
           <span v-if="editingDiscount" class="md:col-span-3 text-xs font-bold text-on-surface">Ubah Diskon: {{ editingDiscount.title }}</span>
 
           <div class="flex flex-col gap-1 md:col-span-2">
-            <label class="text-[11px] font-semibold text-secondary">Judul Promosi *</label>
-            <input 
+            <label for="promotions-1" class="text-[12px] font-semibold text-secondary">Judul Promosi *</label>
+            <input id="promotions-1" 
               v-model="discountForm.title" 
               type="text" 
               required 
               placeholder="Contoh: Diskon Weekend Creator 20%" 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
-            <span v-if="discountForm.errors.title" class="text-[10px] text-error">{{ discountForm.errors.title }}</span>
+            <span v-if="discountForm.errors.title" class="text-[12px] text-error">{{ discountForm.errors.title }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-semibold text-secondary">Persentase Diskon (%) *</label>
-            <input 
+            <label for="promotions-2" class="text-[12px] font-semibold text-secondary">Persentase Diskon (%) *</label>
+            <input id="promotions-2" 
               v-model="discountForm.discount_percentage" 
               type="number" 
               min="0.01" 
@@ -50,52 +51,52 @@
               placeholder="20" 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none font-bold"
             />
-            <span v-if="discountForm.errors.discount_percentage" class="text-[10px] text-error">{{ discountForm.errors.discount_percentage }}</span>
+            <span v-if="discountForm.errors.discount_percentage" class="text-[12px] text-error">{{ discountForm.errors.discount_percentage }}</span>
           </div>
 
           <div class="flex flex-col gap-1 md:col-span-2">
-            <label class="text-[11px] font-semibold text-secondary">Keterangan Syarat Diskon</label>
-            <input 
+            <label for="promotions-3" class="text-[12px] font-semibold text-secondary">Keterangan Syarat Diskon</label>
+            <input id="promotions-3" 
               v-model="discountForm.description" 
               type="text" 
               placeholder="Berlaku untuk rental kamera Sony dan lensa G-Master hari Sabtu-Minggu" 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
-            <span v-if="discountForm.errors.description" class="text-[10px] text-error">{{ discountForm.errors.description }}</span>
+            <span v-if="discountForm.errors.description" class="text-[12px] text-error">{{ discountForm.errors.description }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-semibold text-secondary">Berlaku Mulai *</label>
-            <input 
+            <label for="promotions-4" class="text-[12px] font-semibold text-secondary">Berlaku Mulai *</label>
+            <input id="promotions-4" 
               v-model="discountForm.valid_from" 
               type="date" 
               required 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
-            <span v-if="discountForm.errors.valid_from" class="text-[10px] text-error">{{ discountForm.errors.valid_from }}</span>
+            <span v-if="discountForm.errors.valid_from" class="text-[12px] text-error">{{ discountForm.errors.valid_from }}</span>
           </div>
 
           <div class="flex flex-col gap-1">
-            <label class="text-[11px] font-semibold text-secondary">Berlaku Hingga *</label>
-            <input 
+            <label for="promotions-5" class="text-[12px] font-semibold text-secondary">Berlaku Hingga *</label>
+            <input id="promotions-5" 
               v-model="discountForm.valid_until" 
               type="date" 
               required 
               class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
             />
-            <span v-if="discountForm.errors.valid_until" class="text-[10px] text-error">{{ discountForm.errors.valid_until }}</span>
+            <span v-if="discountForm.errors.valid_until" class="text-[12px] text-error">{{ discountForm.errors.valid_until }}</span>
           </div>
 
           <div class="flex flex-col gap-1 md:col-span-3">
-            <label class="text-[11px] font-semibold text-secondary">
-              Peralatan yang Mendapat Diskon
+            <span class="text-[12px] font-semibold text-secondary">
+              Alat yang Mendapat Diskon
               <span class="font-normal">(kosongkan bila berlaku untuk semua alat)</span>
-            </label>
+            </span>
             <div class="max-h-32 overflow-y-auto p-2 rounded-lg bg-surface-clean border border-border-subtle grid grid-cols-1 sm:grid-cols-2 gap-1.5">
               <label 
                 v-for="p in discountProducts" 
                 :key="p.id"
-                class="flex items-center gap-2 text-[11px] text-on-surface cursor-pointer"
+                class="flex items-center gap-2 text-[12px] text-on-surface cursor-pointer"
               >
                 <input 
                   type="checkbox" 
@@ -106,11 +107,11 @@
                 <span class="line-clamp-1">{{ p.name }}</span>
               </label>
             </div>
-            <span class="text-[10px] text-secondary">Satu peralatan hanya dapat memiliki satu diskon yang sedang berlaku.</span>
-            <span v-if="deletedProductCount > 0" class="text-[10px] text-error">
+            <span class="text-[12px] text-secondary">Satu alat hanya dapat memiliki satu diskon yang sedang berlaku.</span>
+            <span v-if="deletedProductCount > 0" class="text-[12px] text-error">
               {{ deletedProductCount }} alat pada promo ini sudah dihapus dari katalog. Pilih minimal satu alat, karena bila dikosongkan promo berlaku untuk semua alat.
             </span>
-            <span v-if="productError" class="text-[10px] text-error">{{ productError }}</span>
+            <span v-if="productError" class="text-[12px] text-error">{{ productError }}</span>
           </div>
 
           <div class="md:col-span-3 flex justify-end gap-2 pt-1">
@@ -140,15 +141,15 @@
             class="p-4 rounded-xl bg-surface-clean border border-border-subtle/60 flex items-center justify-between gap-4 shadow-xs"
           >
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-primary-container text-on-primary font-bold text-sm flex items-center justify-center shrink-0">
-                {{ d.discount_percentage }}%
+              <div class="w-12 h-12 rounded-xl bg-primary-container text-on-primary font-bold text-xs flex items-center justify-center shrink-0">
+                {{ formatPercent(d.discount_percentage) }}%
               </div>
               <div class="flex flex-col">
                 <span class="font-bold text-xs text-on-surface">{{ d.title }}</span>
-                <span class="text-[11px] text-secondary line-clamp-1">{{ d.description }}</span>
-                <span v-if="d.valid_from && d.valid_until" class="text-[10px] text-secondary">{{ formatDate(d.valid_from) }} s.d. {{ formatDate(d.valid_until) }}</span>
-                <span v-else class="text-[10px] text-error">Tanggal belum lengkap, isi lewat tombol ubah.</span>
-                <span v-if="promo_conflicts[d.id]" class="text-[10px] text-error">Bentrok dengan '{{ promo_conflicts[d.id] }}'.</span>
+                <span class="text-[12px] text-secondary line-clamp-1">{{ d.description }}</span>
+                <span v-if="d.valid_from && d.valid_until" class="text-[12px] text-secondary">{{ formatDate(d.valid_from) }} s.d. {{ formatDate(d.valid_until) }}</span>
+                <span v-else class="text-[12px] text-error">Tanggal belum lengkap, isi lewat tombol ubah.</span>
+                <span v-if="promo_conflicts[d.id]" class="text-[12px] text-error">Bentrok dengan '{{ promo_conflicts[d.id] }}'.</span>
               </div>
             </div>
 
@@ -165,13 +166,13 @@
                 type="button" 
                 @click="editDiscount(d)"
                 class="p-1 rounded text-secondary hover:text-primary transition-colors"
-                title="Ubah"
+                title="Ubah" aria-label="Ubah"
               >
                 <span class="material-symbols-outlined text-[18px]">edit</span>
               </button>
               <button 
                 type="button" 
-                @click="deleteDiscount(d)"
+                @click="deleteDiscount(d)" aria-label="Hapus"
                 class="p-1 rounded text-secondary hover:text-error"
               >
                 <span class="material-symbols-outlined text-[18px]">delete</span>
@@ -184,12 +185,12 @@
       <!-- SEKSI 2: PAKET KOMBO (GABUNGAN BEBERAPA ALAT) -->
       <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-5">
         <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
+          <div class="w-10 h-10 shrink-0 rounded-xl bg-surface-container flex items-center justify-center text-primary">
             <span class="material-symbols-outlined text-[22px]">local_mall</span>
           </div>
           <div>
             <h2 class="font-bold text-base text-on-surface">2. Paket Kombo Produksi (Bundling Multi-Alat)</h2>
-            <p class="text-xs text-secondary">
+            <p class="text-sm text-secondary">
               Gabungkan beberapa alat menjadi satu paket sewa. Paket ini hanya muncul di katalog jika ada paket aktif.
             </p>
           </div>
@@ -201,8 +202,8 @@
           
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="flex flex-col gap-1 md:col-span-2">
-              <label class="text-[11px] font-semibold text-secondary">Nama Paket Kombo *</label>
-              <input 
+              <label for="promotions-7" class="text-[12px] font-semibold text-secondary">Nama Paket Kombo *</label>
+              <input id="promotions-7" 
                 v-model="comboForm.name" 
                 type="text" 
                 required 
@@ -212,8 +213,8 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label class="text-[11px] font-semibold text-secondary">Badge Promo</label>
-              <input 
+              <label for="promotions-8" class="text-[12px] font-semibold text-secondary">Badge Promo</label>
+              <input id="promotions-8" 
                 v-model="comboForm.badge" 
                 type="text" 
                 placeholder="Hemat Rp 280.000" 
@@ -222,8 +223,8 @@
             </div>
 
             <div class="flex flex-col gap-1 md:col-span-2">
-              <label class="text-[11px] font-semibold text-secondary">Deskripsi & Kelengkapan Paket</label>
-              <textarea 
+              <label for="promotions-9" class="text-[12px] font-semibold text-secondary">Deskripsi & Kelengkapan Paket</label>
+              <textarea id="promotions-9" 
                 v-model="comboForm.description" 
                 rows="2"
                 placeholder="Sudah termasuk top handle XLR, cage Tilta, baterai cadangan..." 
@@ -232,10 +233,10 @@
             </div>
 
             <div class="flex flex-col gap-1">
-              <label class="text-[11px] font-semibold text-secondary">Harga Paket Sewa (24 Jam) *</label>
+              <label for="promotions-10" class="text-[12px] font-semibold text-secondary">Harga Paket Sewa (24 Jam) *</label>
               <div class="relative flex items-center">
                 <span class="absolute left-3 text-secondary text-xs font-bold">Rp</span>
-                <input 
+                <input id="promotions-10" 
                   v-model="comboForm.price" 
                   type="number" 
                   required 
@@ -246,8 +247,8 @@
             </div>
 
             <div class="flex flex-col gap-1 md:col-span-3">
-              <label class="text-[11px] font-semibold text-secondary">URL Gambar Banner Paket</label>
-              <input 
+              <label for="promotions-11" class="text-[12px] font-semibold text-secondary">URL Gambar Banner Paket</label>
+              <input id="promotions-11" 
                 v-model="comboForm.image_url" 
                 type="url" 
                 placeholder="https://..." 
@@ -257,7 +258,7 @@
 
             <!-- Pilih Alat yang Digabungkan -->
             <div class="flex flex-col gap-1.5 md:col-span-3">
-              <label class="text-[11px] font-semibold text-secondary">Pilih Alat yang Dimasukkan ke Paket Kombo ini *</label>
+              <span class="text-[12px] font-semibold text-secondary">Pilih Alat yang Dimasukkan ke Paket Kombo ini *</span>
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-48 overflow-y-auto p-2 bg-surface-clean rounded-lg border border-border-subtle">
                 <label 
                   v-for="p in products" 
@@ -300,9 +301,9 @@
                 class="w-16 h-16 rounded-lg object-cover bg-surface-muted shrink-0" 
               />
               <div class="flex flex-col">
-                <span class="text-[10px] text-primary font-bold">{{ c.badge || 'Kombo' }}</span>
+                <span class="text-[12px] text-primary font-bold">{{ c.badge || 'Kombo' }}</span>
                 <h4 class="font-bold text-xs text-on-surface line-clamp-1">{{ c.name }}</h4>
-                <p class="text-[11px] text-secondary line-clamp-2 mt-0.5">{{ c.description }}</p>
+                <p class="text-[12px] text-secondary line-clamp-2 mt-0.5">{{ c.description }}</p>
                 <span class="font-bold text-xs text-on-surface mt-1">
                   {{ formatCurrency(c.price) }} / 24 Jam
                 </span>
@@ -310,7 +311,7 @@
             </div>
 
             <div class="flex items-center justify-between pt-2 border-t border-border-subtle/50">
-              <span class="text-[11px] text-secondary">
+              <span class="text-[12px] text-secondary">
                 {{ c.product_ids?.length || 0 }} Alat Digabungkan
               </span>
               <div class="flex items-center gap-2">
@@ -324,7 +325,7 @@
                 </button>
                 <button 
                   type="button" 
-                  @click="deleteCombo(c)"
+                  @click="deleteCombo(c)" aria-label="Hapus"
                   class="p-1 rounded text-secondary hover:text-error"
                 >
                   <span class="material-symbols-outlined text-[18px]">delete</span>
@@ -334,7 +335,7 @@
           </div>
         </div>
 
-        <p v-else class="text-xs text-secondary py-3 text-center">
+        <p v-else class="text-sm text-secondary py-3 text-center">
           Belum ada paket kombo. Karena belum ada paket kombo, seksi paket kombo otomatis disembunyikan di katalog publik.
         </p>
       </section>
@@ -344,9 +345,14 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { useForm, router } from '@inertiajs/vue3';
+import { Head, useForm, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { useCart } from '@/Composables/useCart';
+import { useConfirm } from '@/Composables/useConfirm';
+import { useNotify } from '@/Composables/useNotify';
+
+const { confirmAction } = useConfirm();
+const { notify } = useNotify();
 
 const props = defineProps({
   promotions: Array,
@@ -362,7 +368,7 @@ const props = defineProps({
   },
 });
 
-const { formatCurrency } = useCart();
+const { formatCurrency, formatPercent } = useCart();
 
 // Discount Form
 const discountForm = useForm({
@@ -434,8 +440,8 @@ const toggleDiscount = (d) => {
   router.post(`/admin/diskon-promosi/discount/${d.id}/toggle`);
 };
 
-const deleteDiscount = (d) => {
-  if (confirm(`Hapus diskon '${d.title}'?`)) {
+const deleteDiscount = async (d) => {
+  if (await confirmAction(`Hapus diskon '${d.title}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/diskon-promosi/discount/${d.id}`, {
       onSuccess: () => editingDiscount.value?.id === d.id && cancelEditDiscount(),
     });
@@ -454,7 +460,7 @@ const comboForm = useForm({
 
 const submitCombo = () => {
   if (comboForm.product_ids.length === 0) {
-    alert('Pilih minimal 1 alat untuk dipaketkan.');
+    notify('error', 'Pilih minimal 1 alat untuk dipaketkan.');
     return;
   }
   comboForm.post('/admin/diskon-promosi/combo', {
@@ -466,8 +472,8 @@ const toggleCombo = (c) => {
   router.post(`/admin/diskon-promosi/combo/${c.id}/toggle`);
 };
 
-const deleteCombo = (c) => {
-  if (confirm(`Hapus paket kombo '${c.name}'?`)) {
+const deleteCombo = async (c) => {
+  if (await confirmAction(`Hapus paket kombo '${c.name}'?`, { confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/diskon-promosi/combo/${c.id}`);
   }
 };

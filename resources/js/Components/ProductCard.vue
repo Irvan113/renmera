@@ -2,7 +2,7 @@
   <article class="group relative flex flex-col bg-surface-clean rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 border border-border-subtle/50">
     
     <!-- Bagian Atas: Gambar Alat (Bisa Diklik ke Detail) -->
-    <Link 
+    <Link prefetch
       :href="`/katalog/${product.slug}`" 
       class="relative aspect-[4/3] w-full bg-surface-muted overflow-hidden flex items-center justify-center p-3"
     >
@@ -13,27 +13,18 @@
       />
       
       <!-- Category Badge -->
-      <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-surface-clean/90 backdrop-blur-xs text-on-surface font-semibold text-[11px] shadow-xs">
+      <span class="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-surface-clean/90 backdrop-blur-xs text-on-surface font-semibold text-[12px] shadow-xs">
         {{ product.category?.name || 'Alat' }}
-      </span>
-
-      <!-- Stock Status -->
-      <span 
-        v-if="product.total_stock > 0"
-        class="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-whatsapp-cta/15 text-whatsapp-cta font-bold text-[10px] flex items-center gap-1 shadow-xs"
-      >
-        <span class="w-1.5 h-1.5 rounded-full bg-whatsapp-cta"></span>
-        Ready Unit
       </span>
     </Link>
 
     <!-- Konten Informasi Barang -->
     <div class="p-4 flex flex-col flex-1 justify-between gap-3">
       <div class="flex flex-col">
-        <span class="text-[11px] text-secondary font-medium tracking-wide">
+        <span class="text-[12px] text-secondary font-medium tracking-wide">
           {{ product.brand || product.model_code || 'Cinema Series' }}
         </span>
-        <Link 
+        <Link prefetch
           :href="`/katalog/${product.slug}`"
           class="font-headline-sm text-sm font-bold text-on-surface hover:text-primary transition-colors line-clamp-2 mt-0.5"
           :title="product.name"
@@ -45,14 +36,14 @@
       <!-- Price Box (1 Hari / 24 Jam vs Setengah Hari / 12 Jam) -->
       <div class="p-2.5 rounded-xl bg-surface-muted flex items-center justify-between gap-2 border border-border-subtle/30">
         <div class="flex flex-col">
-          <span class="text-[10px] text-secondary uppercase font-semibold">1 Hari (24 Jam)</span>
+          <span class="text-[12px] text-secondary uppercase font-semibold">1 Hari (24 Jam)</span>
           <span class="font-price-card text-xs font-bold text-on-surface tabular-nums">
             {{ formatCurrency(product.price_full_day) }}
           </span>
         </div>
         <div class="h-6 w-px bg-border-subtle"></div>
         <div class="flex flex-col text-right">
-          <span class="text-[10px] text-secondary uppercase font-semibold">1/2 Hari (12 Jam)</span>
+          <span class="text-[12px] text-secondary uppercase font-semibold">1/2 Hari (12 Jam)</span>
           <span class="font-price-card text-xs font-bold text-primary tabular-nums">
             {{ formatCurrency(product.price_half_day) }}
           </span>
@@ -61,7 +52,7 @@
 
       <!-- Action Footer: Tambah ke Keranjang -->
       <div class="flex items-center justify-between pt-1">
-        <Link 
+        <Link prefetch
           :href="`/katalog/${product.slug}`"
           class="text-xs text-secondary hover:text-on-surface font-medium flex items-center gap-0.5"
         >

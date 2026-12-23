@@ -1,5 +1,6 @@
 <template>
   <AdminLayout>
+    <Head title="Dashboard" />
     <div class="flex flex-col gap-8 w-full max-w-7xl mx-auto">
       
       <!-- Command Control Header -->
@@ -7,26 +8,23 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-1.5 text-primary mb-1">
             <span class="material-symbols-outlined text-[18px]">verified_user</span>
-            <span class="font-label-sm text-[11px] font-bold uppercase tracking-wider">Studio Control Command</span>
+            <span class="font-label-sm text-[12px] font-bold uppercase tracking-wider">Panel Admin</span>
           </div>
           <h1 class="font-headline-lg text-xl font-bold text-on-surface tracking-tight">
-            Selamat Datang Kembali di Central CinemaGear
+            Selamat Datang di {{ shop.name || 'CinemaGear' }}
           </h1>
-          <p class="text-xs text-secondary mt-1 flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-whatsapp-cta inline-block animate-ping"></span>
-            <span>Status Sistem: Operasional Normal • {{ shop.address || shop.tagline }}</span>
-          </p>
+          <p class="text-sm text-secondary mt-1">{{ shop.address || shop.tagline }}</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-          <Link 
+          <Link prefetch
             href="/admin/booking" 
             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-muted hover:bg-surface-container text-on-surface font-semibold text-xs transition-all shadow-xs"
           >
             <span class="material-symbols-outlined text-[18px] text-tertiary">calendar_clock</span>
             <span>Lihat Status Booking</span>
           </Link>
-          <Link 
+          <Link prefetch
             href="/admin/katalog/create" 
             class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-xs transition-all shadow-sm active:scale-95"
           >
@@ -48,19 +46,19 @@
           <div>
             <div class="flex items-start justify-between gap-3 mb-4">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shadow-xs">
+                <div class="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shadow-xs shrink-0">
                   <span class="material-symbols-outlined text-[26px]">outbox</span>
                 </div>
                 <div>
-                  <span class="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-bold">
-                    Status Operasional Aktif
+                  <span class="font-label-sm text-[12px] uppercase tracking-wider text-secondary font-bold">
+                    Sedang Disewa
                   </span>
                   <h2 class="font-headline-sm text-base font-bold text-on-surface">
                     Jumlah Barang Sedang Dipinjam
                   </h2>
                 </div>
               </div>
-              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed text-xs font-bold">
+              <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed text-xs font-bold whitespace-nowrap">
                 {{ metrics.pending_count || 0 }} Menunggu ACC
               </span>
             </div>
@@ -72,13 +70,13 @@
               <span class="font-headline-md text-base text-secondary font-semibold">Unit Rental</span>
             </div>
 
-            <p class="text-xs text-secondary leading-relaxed">
-              Tercatat aktif di lapangan produksi film, commercial shooting, dan documentary crew terverifikasi.
+            <p class="text-sm text-secondary leading-relaxed">
+              Unit yang sedang disewa saat ini.
             </p>
           </div>
 
           <div class="mt-6 pt-4 border-t border-border-subtle/50">
-            <Link 
+            <Link prefetch
               href="/admin/booking" 
               class="text-xs text-primary font-bold hover:underline flex items-center gap-1"
             >
@@ -95,12 +93,12 @@
           <div>
             <div class="flex items-start justify-between gap-3 mb-4">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-whatsapp-cta shadow-xs">
+                <div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center text-whatsapp-cta shadow-xs shrink-0">
                   <span class="material-symbols-outlined text-[26px]">verified</span>
                 </div>
                 <div>
-                  <span class="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-bold">
-                    Gudang & Lab Kalibrasi
+                  <span class="font-label-sm text-[12px] uppercase tracking-wider text-secondary font-bold">
+                    Siap Disewa
                   </span>
                   <h2 class="font-headline-sm text-base font-bold text-on-surface">
                     Jumlah Barang Tersedia untuk Dipinjam
@@ -108,7 +106,7 @@
                 </div>
               </div>
               <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-surface-container text-whatsapp-cta text-xs font-bold">
-                Ready Rack
+                Tersedia
               </span>
             </div>
 
@@ -119,13 +117,13 @@
               <span class="font-headline-md text-base text-secondary font-semibold">Unit Gudang</span>
             </div>
 
-            <p class="text-xs text-secondary leading-relaxed">
-              Siap di Hub Kemang, siap diambil instan atau dikirim kurir studio. Sensor swab terkalibrasi.
+            <p class="text-sm text-secondary leading-relaxed">
+              Unit yang belum dipinjam dan siap disewakan.
             </p>
           </div>
 
           <div class="mt-6 pt-4 border-t border-border-subtle/50">
-            <Link 
+            <Link prefetch
               href="/admin/katalog" 
               class="text-xs text-whatsapp-cta font-bold hover:underline flex items-center gap-1"
             >
@@ -140,7 +138,7 @@
       <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
         <h3 class="font-headline-sm text-base font-bold text-on-surface flex items-center gap-2">
           <span class="material-symbols-outlined text-[20px] text-primary">category</span>
-          <span>Distribusi Kategori Peralatan</span>
+          <span>Distribusi Kategori Alat</span>
         </h3>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -150,7 +148,7 @@
             class="p-4 rounded-xl bg-surface-muted flex flex-col gap-1 border border-border-subtle/40"
           >
             <span class="text-xs font-bold text-on-surface truncate">{{ cat.name }}</span>
-            <span class="text-xs text-secondary">{{ cat.active_rentals_count || 0 }} unit di sewa</span>
+            <span class="text-xs text-secondary">{{ cat.active_rentals_count || 0 }} unit disewa</span>
           </div>
         </div>
       </section>
@@ -162,7 +160,7 @@
             <span class="material-symbols-outlined text-[20px] text-tertiary">history</span>
             <span>Aktivitas Peminjaman Terkini</span>
           </h3>
-          <Link href="/admin/booking" class="text-xs text-primary font-bold hover:underline">
+          <Link prefetch href="/admin/booking" class="text-xs text-primary font-bold hover:underline">
             Kelola Booking &rarr;
           </Link>
         </div>
@@ -172,7 +170,7 @@
             <thead>
               <tr class="border-b border-border-subtle text-secondary uppercase font-semibold">
                 <th class="py-3 px-4">Peminjam</th>
-                <th class="py-3 px-4">Peralatan</th>
+                <th class="py-3 px-4">Alat</th>
                 <th class="py-3 px-4">Jadwal Pinjam</th>
                 <th class="py-3 px-4">Status</th>
               </tr>
@@ -186,7 +184,7 @@
                 </td>
                 <td class="py-3 px-4">
                   <span 
-                    class="px-2.5 py-1 rounded-full font-bold text-[10px]"
+                    class="px-2.5 py-1 rounded-full font-bold text-[12px]"
                     :class="b.status === 'pending' ? 'bg-primary-fixed text-on-primary-fixed' : 'bg-whatsapp-cta/15 text-whatsapp-cta'"
                   >
                     {{ b.status_label || (b.status === 'pending' ? 'Menunggu ACC' : 'Aktif') }}
@@ -196,7 +194,7 @@
             </tbody>
           </table>
         </div>
-        <p v-else class="text-xs text-secondary py-4 text-center">
+        <p v-else class="text-sm text-secondary py-4 text-center">
           Belum ada jadwal peminjaman baru hari ini.
         </p>
       </section>
@@ -206,7 +204,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 
 const page = usePage();

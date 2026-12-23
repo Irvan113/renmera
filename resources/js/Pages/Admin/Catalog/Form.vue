@@ -1,18 +1,19 @@
 <template>
   <AdminLayout>
+    <Head :title="isEdit ? 'Edit Alat' : 'Upload Alat Baru'" />
     <div class="flex flex-col gap-8 w-full max-w-5xl mx-auto pb-12">
       
       <!-- Top Header -->
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <Link href="/admin/katalog" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors">
+          <Link prefetch aria-label="Kembali" href="/admin/katalog" class="p-2 rounded-xl bg-surface-clean hover:bg-surface-muted text-secondary hover:text-on-surface transition-colors">
             <span class="material-symbols-outlined text-[20px]">arrow_back</span>
           </Link>
           <div>
             <h1 class="font-headline-lg text-xl font-bold text-on-surface">
-              {{ isEdit ? 'Edit Peralatan & Galeri Foto' : 'Upload Peralatan Baru' }}
+              {{ isEdit ? 'Edit Alat & Galeri Foto' : 'Upload Alat Baru' }}
             </h1>
-            <p class="text-xs text-secondary">
+            <p class="text-sm text-secondary">
               Lengkapi kategori terlebih dahulu, lalu upload hingga maksimal 20 gambar beresolusi tinggi.
             </p>
           </div>
@@ -25,10 +26,10 @@
         <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
           <div class="flex items-center gap-2">
             <span class="w-6 h-6 rounded-full bg-primary-container text-on-primary flex items-center justify-center text-xs font-bold">1</span>
-            <h2 class="font-bold text-base text-on-surface">Pilih Kategori Peralatan (Wajib Dipilih Terlebih Dahulu)</h2>
+            <h2 class="font-bold text-base text-on-surface">Pilih Kategori Alat (Wajib Dipilih Terlebih Dahulu)</h2>
           </div>
 
-          <p class="text-xs text-secondary">
+          <p class="text-sm text-secondary">
             Kategori ini menentukan kelompok perangkat dan filter tampilan pelanggan di etalase booking.
           </p>
 
@@ -50,7 +51,7 @@
               />
               <span class="material-symbols-outlined text-[24px] mb-2 text-primary">{{ cat.icon || 'photo_camera' }}</span>
               <span class="font-bold text-xs text-on-surface">{{ cat.name }}</span>
-              <span class="text-[10px] text-secondary mt-0.5 line-clamp-1">{{ cat.description }}</span>
+              <span class="text-[12px] text-secondary mt-0.5 line-clamp-1">{{ cat.description }}</span>
               <span v-if="form.category_id === cat.id" class="absolute top-2 right-2 text-primary">
                 <span class="material-symbols-outlined text-[16px]">check_circle</span>
               </span>
@@ -66,7 +67,7 @@
               <span class="w-6 h-6 rounded-full bg-primary-container text-on-primary flex items-center justify-center text-xs font-bold">2</span>
               <div>
                 <h2 class="font-bold text-base text-on-surface">Multi-Image Uploader Galeri Alat</h2>
-                <p class="text-xs text-secondary">Maksimal 20 gambar per alat. Foto slot #1 akan otomatis menjadi thumbnail utama.</p>
+                <p class="text-sm text-secondary">Maksimal 20 gambar per alat. Foto slot #1 akan otomatis menjadi thumbnail utama.</p>
               </div>
             </div>
 
@@ -87,7 +88,7 @@
             v-if="totalImagesCount < 20"
             class="relative rounded-2xl border-2 border-dashed border-border-subtle bg-surface-muted p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-surface-container-low transition-colors"
           >
-            <input 
+            <input aria-label="Pilih foto alat" 
               type="file" 
               multiple 
               accept=".jpg,.jpeg,.png"
@@ -98,12 +99,12 @@
               <span class="material-symbols-outlined text-[28px]">cloud_upload</span>
             </div>
             <p class="text-sm font-bold text-on-surface">Klik atau seret foto ke sini untuk upload</p>
-            <p class="text-xs text-secondary mt-1">Mendukung JPG dan PNG hingga 5MB per file</p>
+            <p class="text-sm text-secondary mt-1">Mendukung JPG dan PNG hingga 5MB per file</p>
           </div>
 
           <!-- Tambah via Link URL (Alternatif Cepat / Demo Asset) -->
           <div class="flex items-center gap-2 pt-1">
-            <input 
+            <input aria-label="URL foto alat" 
               v-model="newImageUrl"
               type="url" 
               placeholder="Atau tempelkan URL gambar web langsung (https://...)" 
@@ -136,7 +137,7 @@
                   <!-- Primary Badge -->
                   <span 
                     v-if="form.primary_image_id ? form.primary_image_id === img.id : idx === 0"
-                    class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-bold text-[10px] shadow-xs flex items-center gap-1"
+                    class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-primary-container text-on-primary font-bold text-[12px] shadow-xs flex items-center gap-1"
                   >
                     <span class="material-symbols-outlined text-[12px]">star</span>
                     <span>Utama</span>
@@ -148,7 +149,7 @@
                       v-if="img.id"
                       type="button" 
                       @click="setAsPrimary(img.id)"
-                      class="px-2 py-1 rounded-lg bg-surface-clean text-[10px] font-bold text-on-surface hover:text-primary transition-colors"
+                      class="px-2 py-1 rounded-lg bg-surface-clean text-[12px] font-bold text-on-surface hover:text-primary transition-colors"
                       title="Jadikan Foto Utama"
                     >
                       Set Utama
@@ -157,14 +158,14 @@
                       type="button" 
                       @click="removeImage(idx, img)"
                       class="w-7 h-7 rounded-lg bg-surface-clean text-error hover:bg-error-container flex items-center justify-center transition-colors"
-                      title="Hapus Foto"
+                      title="Hapus Foto" aria-label="Hapus Foto"
                     >
                       <span class="material-symbols-outlined text-[16px]">delete</span>
                     </button>
                   </div>
                 </div>
 
-                <div class="p-2 text-center text-[11px] text-secondary truncate">
+                <div class="p-2 text-center text-[12px] text-secondary truncate">
                   Foto #{{ idx + 1 }}
                 </div>
               </div>
@@ -183,8 +184,8 @@
             
             <!-- Nama Barang -->
             <div class="flex flex-col gap-1.5 md:col-span-2">
-              <label class="text-xs font-semibold text-on-surface">Nama Lengkap Barang *</label>
-              <input 
+              <label for="catalog-form-1" class="text-xs font-semibold text-on-surface">Nama Lengkap Barang *</label>
+              <input id="catalog-form-1" 
                 v-model="form.name"
                 type="text" 
                 required
@@ -196,8 +197,8 @@
 
             <!-- Brand -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Brand / Produsen</label>
-              <input 
+              <label for="catalog-form-2" class="text-xs font-semibold text-on-surface">Brand / Produsen</label>
+              <input id="catalog-form-2" 
                 v-model="form.brand"
                 type="text" 
                 placeholder="Contoh: Sony, Canon, Aputure, DJI"
@@ -208,8 +209,8 @@
 
             <!-- Model SKU Code -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Kode Unit / SKU</label>
-              <input 
+              <label for="catalog-form-3" class="text-xs font-semibold text-on-surface">Kode Unit / SKU</label>
+              <input id="catalog-form-3" 
                 v-model="form.model_code"
                 type="text" 
                 placeholder="Contoh: CG-CAM-A7M4"
@@ -220,10 +221,10 @@
 
             <!-- Harga 1 Hari (24 Jam) -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Harga Sewa 1 Hari (24 Jam) *</label>
+              <label for="catalog-form-4" class="text-xs font-semibold text-on-surface">Harga Sewa 1 Hari (24 Jam) *</label>
               <div class="relative flex items-center">
                 <span class="absolute left-3.5 text-secondary text-xs font-bold">Rp</span>
-                <input 
+                <input id="catalog-form-4" 
                   v-model="form.price_full_day"
                   type="number" 
                   required
@@ -236,10 +237,10 @@
 
             <!-- Harga Setengah Hari (12 Jam) -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Harga Sewa Setengah Hari (12 Jam) *</label>
+              <label for="catalog-form-5" class="text-xs font-semibold text-on-surface">Harga Sewa Setengah Hari (12 Jam) *</label>
               <div class="relative flex items-center">
                 <span class="absolute left-3.5 text-secondary text-xs font-bold">Rp</span>
-                <input 
+                <input id="catalog-form-5" 
                   v-model="form.price_half_day"
                   type="number" 
                   required
@@ -252,8 +253,8 @@
 
             <!-- Total Stok Unit -->
             <div class="flex flex-col gap-1.5">
-              <label class="text-xs font-semibold text-on-surface">Jumlah Total Unit Stok *</label>
-              <input 
+              <label for="catalog-form-6" class="text-xs font-semibold text-on-surface">Jumlah Total Unit Stok *</label>
+              <input id="catalog-form-6" 
                 v-model="form.total_stock"
                 type="number" 
                 min="1"
@@ -265,8 +266,8 @@
 
             <!-- Deskripsi Barang -->
             <div class="flex flex-col gap-1.5 md:col-span-2">
-              <label class="text-xs font-semibold text-on-surface">Deskripsi Barang</label>
-              <textarea 
+              <label for="catalog-form-7" class="text-xs font-semibold text-on-surface">Deskripsi Barang</label>
+              <textarea id="catalog-form-7" 
                 v-model="form.description"
                 rows="3"
                 placeholder="Jelaskan kondisi unit, keunggulan fitur, dan perlengkapan bawaan..."
@@ -277,8 +278,8 @@
 
             <!-- Spesifikasi Barang Lengkap -->
             <div class="flex flex-col gap-1.5 md:col-span-2">
-              <label class="text-xs font-semibold text-on-surface">Spesifikasi Teknis Lengkap</label>
-              <textarea 
+              <label for="catalog-form-8" class="text-xs font-semibold text-on-surface">Spesifikasi Teknis Lengkap</label>
+              <textarea id="catalog-form-8" 
                 v-model="form.specifications"
                 rows="4"
                 placeholder="Sensor: 33MP Full-Frame&#10;Video: 4K 60p 10-Bit 4:2:2&#10;Mount: Sony E-Mount"
@@ -291,7 +292,7 @@
 
         <!-- Submit & Batal Buttons -->
         <div class="flex items-center justify-end gap-3 pt-2">
-          <Link 
+          <Link prefetch
             href="/admin/katalog" 
             class="px-6 py-2.5 rounded-xl bg-surface-clean hover:bg-surface-muted text-xs font-bold text-on-surface border border-border-subtle transition-all"
           >
@@ -314,8 +315,13 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { useForm, Link, router } from '@inertiajs/vue3';
+import { Head, useForm, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useConfirm } from '@/Composables/useConfirm';
+import { useNotify } from '@/Composables/useNotify';
+
+const { confirmAction } = useConfirm();
+const { notify } = useNotify();
 
 const props = defineProps({
   categories: {
@@ -396,7 +402,7 @@ const handleFileUpload = (e) => {
 const addImageUrl = () => {
   if (!newImageUrl.value) return;
   if (totalImagesCount.value >= 20) {
-    alert('Maksimal kuota 20 gambar telah tercapai.');
+    notify('error', 'Maksimal kuota 20 gambar telah tercapai.');
     return;
   }
   localPreviews.value.push({
@@ -410,9 +416,9 @@ const setAsPrimary = (imageId) => {
   form.primary_image_id = imageId;
 };
 
-const removeImage = (idx, img) => {
+const removeImage = async (idx, img) => {
   if (img.isExisting) {
-    if (confirm('Hapus foto ini dari galeri?')) {
+    if (await confirmAction('Hapus foto ini dari galeri?', { confirmLabel: 'Ya, Hapus' })) {
       router.delete(`/admin/katalog/images/${img.id}`, { preserveScroll: true });
     }
   } else {

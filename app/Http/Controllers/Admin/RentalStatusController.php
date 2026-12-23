@@ -25,9 +25,10 @@ class RentalStatusController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function (Product $product) {
-                $rentedUnits = (int) $product->rentals
-                    ->filter(fn (Rental $rental) => $this->isOut($rental))
-                    ->sum('quantity');
+                // Alat berstatus disewa sejak booking disimpan (SRS 6.1-i-5).
+                $rentedUnits = $product->rentals->isEmpty()
+                    ? 0
+                    : Rental::peakUnits($product->rentals, $product->rentals->min('start_date'));
 
                 return [
                     'id' => $product->id,

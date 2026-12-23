@@ -52,7 +52,7 @@ class DatabaseSeeder extends Seeder
         User::updateOrCreate(
             ['username' => 'adminops'],
             [
-                'name' => 'Arga Wicaksono (Ops)',
+                'name' => 'Arga Wicaksono',
                 'email' => 'arga.ops@cinemagear.id',
                 'password' => Hash::make('password123'),
                 'role' => 'admin',
@@ -68,7 +68,7 @@ class DatabaseSeeder extends Seeder
             'phone_number' => '+62 812-3456-7890',
             'instagram_account' => '@cinemagear.rental',
             'address' => 'Jl. Kemang Timur No. 42B, Bangka, Mampang Prapatan, Jakarta Selatan 12730',
-            'contact_person' => 'Arga Wicaksono',
+            'contact_person' => '6281234567890',
             'operational_hours' => 'Senin - Minggu (08:00 - 21:00 WIB)',
             'shop_description' => 'Pusat penyewaan kamera sinema, lensa bioskop, lighting profesional & grip gear terkalibrasi di Jakarta.',
         ];

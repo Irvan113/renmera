@@ -28,7 +28,8 @@ class AdminRequest extends FormRequest
             : ['required', 'string', Password::min(8)->mixedCase()->numbers()->symbols()];
 
         return [
-            'name' => ['required', 'string', 'max:50'],
+            // SRS 6.1-c-1: nama hanya huruf dan spasi.
+            'name' => ['required', 'string', 'regex:/^[\pL ]+$/u', 'max:50'],
             'username' => [
                 'required', 'string',
                 ...ValidationRules::USERNAME,
@@ -55,6 +56,7 @@ class AdminRequest extends FormRequest
                 'email.required' => 'Email wajib diisi.',
                 'email.email' => 'Format email tidak valid.',
                 'password.required' => 'Password wajib diisi.',
+                'name.regex' => 'Nama hanya boleh berisi huruf dan spasi.',
                 'name.max' => 'Nama maksimal 50 karakter.',
                 'username.unique' => 'Username sudah dipakai, silakan pilih yang lain.',
                 'email.unique' => 'Email sudah dipakai, silakan pilih yang lain.',

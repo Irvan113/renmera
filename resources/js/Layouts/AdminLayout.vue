@@ -21,7 +21,7 @@
             </div>
             <div class="flex flex-col leading-none min-w-0">
               <span class="font-headline-sm text-base font-bold text-on-surface tracking-tight truncate">{{ shop.name || 'CinemaGear' }}</span>
-              <span class="font-label-sm text-[10px] text-primary font-bold tracking-wider uppercase mt-1">Superadmin Hub</span>
+              <span class="font-label-sm text-[12px] text-primary font-bold tracking-wider uppercase mt-1">{{ isSuperadmin ? 'Superadmin' : 'Admin' }}</span>
             </div>
           </div>
 
@@ -38,13 +38,13 @@
 
         <!-- Navigation Menu Berurutan Sesuai Spesifikasi -->
         <div class="px-4 py-4">
-          <p class="px-3 py-1 font-label-sm text-[11px] text-secondary uppercase font-bold tracking-wider">
+          <p class="px-3 py-1 font-label-sm text-[12px] text-secondary uppercase font-bold tracking-wider">
             Menu Operasional
           </p>
           <nav class="flex flex-col gap-1 mt-2">
             
             <!-- 1. Dashboard -->
-            <Link 
+            <Link prefetch
               href="/admin/dashboard" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/dashboard') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -54,7 +54,7 @@
             </Link>
 
             <!-- 2. Kelola Katalog -->
-            <Link 
+            <Link prefetch
               href="/admin/katalog" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/katalog') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -64,7 +64,7 @@
             </Link>
 
             <!-- 3. Kelola Kategori -->
-            <Link 
+            <Link prefetch
               href="/admin/kategori" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/kategori') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -74,7 +74,7 @@
             </Link>
 
             <!-- 4. Kelola Carousel, Banner dan Logo Toko -->
-            <Link 
+            <Link prefetch
               v-if="isSuperadmin"
               href="/admin/media" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
@@ -85,7 +85,7 @@
             </Link>
 
             <!-- 5. Kelola Diskon Promosi -->
-            <Link 
+            <Link prefetch
               v-if="isSuperadmin"
               href="/admin/diskon-promosi" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
@@ -96,7 +96,7 @@
             </Link>
 
             <!-- 6. Kelola Partnership -->
-            <Link 
+            <Link prefetch
               v-if="isSuperadmin"
               href="/admin/partnership" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
@@ -107,7 +107,7 @@
             </Link>
 
             <!-- 7. Kelola Data Peminjam -->
-            <Link 
+            <Link prefetch
               href="/admin/peminjam" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/peminjam') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -117,7 +117,7 @@
             </Link>
 
             <!-- 8. Kelola Booking, Status Peminjaman Alat dan Perpanjangan Peminjaman -->
-            <Link 
+            <Link prefetch
               href="/admin/booking" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/booking') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -127,7 +127,7 @@
             </Link>
 
             <!-- 8b. Status Penyewaan Alat -->
-            <Link 
+            <Link prefetch
               href="/admin/status-alat" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/status-alat') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -136,8 +136,22 @@
               <span>Status Penyewaan Alat</span>
             </Link>
 
+            <!-- 8c. Laporan Booking Bentrok (khusus Superadmin) -->
+            <Link prefetch
+              v-if="isSuperadmin"
+              href="/admin/laporan-bentrok" 
+              class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
+              :class="isActive('/admin/laporan-bentrok') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
+            >
+              <span class="material-symbols-outlined text-[20px]">warning</span>
+              <span>Laporan Bentrok</span>
+              <span v-if="page.props.open_conflicts > 0" class="ml-auto px-2 py-0.5 rounded-full bg-error text-on-error text-[12px] font-bold">
+                {{ page.props.open_conflicts }}
+              </span>
+            </Link>
+
             <!-- 9. Invoice -->
-            <Link 
+            <Link prefetch
               href="/admin/invoice" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/invoice') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -147,7 +161,7 @@
             </Link>
 
             <!-- 10. Riwayat Peminjaman -->
-            <Link 
+            <Link prefetch
               href="/admin/riwayat-peminjaman" 
               class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
               :class="isActive('/admin/riwayat-peminjaman') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
@@ -162,12 +176,12 @@
 
       <!-- Sesi Akun & Keluar -->
       <div class="p-4 bg-surface-muted/50 border-t border-border-subtle/50 flex flex-col gap-1">
-        <p class="px-3 py-1 font-label-sm text-[11px] text-secondary uppercase font-bold tracking-wider">
+        <p class="px-3 py-1 font-label-sm text-[12px] text-secondary uppercase font-bold tracking-wider">
           Sistem & Sesi
         </p>
 
         <!-- 11. Kelola Admin -->
-        <Link 
+        <Link prefetch
           v-if="isSuperadmin"
           href="/admin/kelola-admin" 
           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-all"
@@ -178,7 +192,7 @@
         </Link>
 
         <!-- Kelola Info Toko -->
-        <Link 
+        <Link prefetch
           v-if="isSuperadmin"
           href="/admin/info-toko" 
           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-all"
@@ -189,7 +203,7 @@
         </Link>
 
         <!-- Lihat Etalase Publik -->
-        <Link 
+        <Link prefetch
           href="/" 
           target="_blank"
           class="flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-secondary hover:bg-surface-container-high hover:text-on-surface transition-all"
@@ -226,26 +240,20 @@
 
           <div class="min-w-0">
             <p class="font-headline-sm text-sm font-bold text-on-surface leading-tight truncate">
-              Selamat Datang, {{ authUser.name || 'Superadmin' }}
+              Selamat Datang, {{ authUser.name || 'Admin' }}
             </p>
-            <p class="font-label-sm text-[11px] text-secondary truncate">
-              Studio Rental Central • Shift Aktif
+            <p class="font-label-sm text-[12px] text-secondary truncate">
+              {{ shop.name || 'CinemaGear' }}
             </p>
           </div>
         </div>
 
         <div class="flex items-center gap-3 sm:gap-5 shrink-0">
-          <!-- Status Studio Online Indicator -->
-          <div class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low text-xs font-semibold text-whatsapp-cta shadow-xs">
-            <span class="w-2 h-2 rounded-full bg-whatsapp-cta animate-pulse"></span>
-            <span>Hub Online (Kemang JKT-01)</span>
-          </div>
-
           <!-- User Profile Pill -->
           <div class="flex items-center gap-3 pl-0 sm:pl-3 border-l-0 sm:border-l border-border-subtle">
             <div class="text-right hidden sm:block">
-              <span class="block text-xs font-bold text-on-surface">{{ authUser.username || 'superadmin' }}</span>
-              <span class="block text-[11px] text-secondary capitalize">{{ authUser.role || 'Superadmin' }}</span>
+              <span class="block text-xs font-bold text-on-surface">{{ authUser.username || 'admin' }}</span>
+              <span class="block text-[12px] text-secondary capitalize">{{ authUser.role || 'Admin' }}</span>
             </div>
             <div class="w-8 h-8 rounded-full bg-primary-container text-on-primary flex items-center justify-center font-bold text-xs shadow-xs">
               <span class="material-symbols-outlined text-[18px]">person</span>
@@ -255,37 +263,65 @@
       </header>
 
       <!-- Main Page Slot -->
-      <main class="w-full pt-16 flex-1 bg-surface px-4 sm:px-6 lg:px-8 py-6 lg:py-8 overflow-x-hidden">
+      <main class="w-full pt-[5.5rem] pb-6 lg:pt-24 lg:pb-8 flex-1 bg-surface px-4 sm:px-6 lg:px-8 overflow-x-hidden">
         
-        <!-- Flash Alert Notification -->
-        <div v-if="flash.success" class="mb-6 p-4 rounded-xl bg-whatsapp-cta/15 text-whatsapp-cta flex items-center justify-between border border-whatsapp-cta/30 shadow-xs animate-in fade-in">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px]">check_circle</span>
-            <span class="text-sm font-semibold">{{ flash.success }}</span>
-          </div>
-        </div>
-        <div v-if="flash.error" class="mb-6 p-4 rounded-xl bg-error-container text-error flex items-center justify-between border border-error/30 shadow-xs animate-in fade-in">
-          <div class="flex items-center gap-2">
-            <span class="material-symbols-outlined text-[20px]">warning</span>
-            <span class="text-sm font-semibold">{{ flash.error }}</span>
-          </div>
-        </div>
-
         <slot />
       </main>
     </div>
+
+    <!-- Notifikasi melayang (SRS 3.1) -->
+    <div class="no-print fixed top-20 left-4 right-4 sm:left-auto sm:w-96 z-[60] pointer-events-none" aria-live="polite">
+      <div
+        v-if="toast.text"
+        :role="toast.type === 'error' ? 'alert' : 'status'"
+        class="pointer-events-auto p-4 rounded-xl bg-surface-clean shadow-xl border flex items-start gap-2 animate-in slide-in-from-top-4"
+        :class="toast.type === 'error' ? 'border-error/40 text-error' : 'border-whatsapp-cta/40 text-whatsapp-cta'"
+      >
+        <span class="material-symbols-outlined text-[20px] shrink-0">{{ toast.type === 'error' ? 'warning' : 'check_circle' }}</span>
+        <span class="text-sm font-semibold flex-1 min-w-0 break-words">{{ toast.text }}</span>
+        <button type="button" @click="dismissToast" class="shrink-0 text-secondary hover:text-on-surface" aria-label="Tutup notifikasi">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+    </div>
+
+    <ConfirmationModal
+      :is-open="confirmState.isOpen"
+      :title="confirmState.title"
+      :message="confirmState.message"
+      :confirm-label="confirmState.confirmLabel"
+      @cancel="settleConfirm(false)"
+      @confirm="settleConfirm(true)"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { Link, router, usePage } from '@inertiajs/vue3';
+import ConfirmationModal from '@/Components/ConfirmationModal.vue';
+import { useConfirm } from '@/Composables/useConfirm';
+import { useNotify } from '@/Composables/useNotify';
 
 const page = usePage();
 const authUser = computed(() => page.props.auth?.user || {});
 const shop = computed(() => page.props.shop || {});
-const flash = computed(() => page.props.flash || {});
 const isSuperadmin = computed(() => authUser.value.role === 'superadmin');
+
+const { confirmState, confirmAction, settleConfirm } = useConfirm();
+const { toast, notify, dismissToast } = useNotify();
+
+watch(() => page.props.flash, (flash) => {
+  if (flash?.error) notify('error', flash.error);
+  else if (flash?.success) notify('success', flash.success);
+  else if (toast.type === 'error') dismissToast();
+}, { immediate: true });
+
+watch(() => page.props.errors?.search, (message) => {
+  if (message) notify('error', message);
+}, { immediate: true });
+
+onUnmounted(() => settleConfirm(false));
 
 // Drawer sidebar untuk tampilan mobile/tablet.
 const isSidebarOpen = ref(false);
@@ -299,8 +335,8 @@ const isActive = (path) => {
   return page.url.startsWith(path);
 };
 
-const handleLogout = () => {
-  if (confirm('Apakah Anda yakin ingin keluar dari sesi superadmin?')) {
+const handleLogout = async () => {
+  if (await confirmAction('Keluar dari panel admin?', { confirmLabel: 'Ya, Keluar' })) {
     router.post('/admin/logout');
   }
 };
