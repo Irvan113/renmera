@@ -7,12 +7,15 @@ use App\Http\Requests\Admin\EquipmentRequest;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImage;
+use App\Models\Rental;
+use App\Support\ImageOptimizer;
 use App\Support\MediaFile;
 use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -65,7 +68,8 @@ class GearCatalogController extends Controller
     {
         $validated = $request->validated();
 
-        $slug = Str::slug($validated['name']);
+        // Nama tanpa huruf Latin menghasilkan slug kosong.
+        $slug = Str::slug($validated['name']) ?: 'alat';
         $originalSlug = $slug;
         $counter = 1;
         while (Product::where('slug', $slug)->exists()) {
@@ -73,47 +77,32 @@ class GearCatalogController extends Controller
             $counter++;
         }
 
-        $product = Product::create([
-            'category_id' => $validated['category_id'],
-            'name' => $validated['name'],
-            'slug' => $slug,
-            'brand' => $validated['brand'] ?? '',
-            'model_code' => $validated['model_code'] ?? '',
-            'specifications' => $validated['specifications'] ?? '',
-            'description' => $validated['description'] ?? '',
-            'price_full_day' => $validated['price_full_day'],
-            'price_half_day' => $validated['price_half_day'],
-            'total_stock' => $validated['total_stock'],
-            'is_available' => true,
-        ]);
+        // Alat dan fotonya disimpan bersama: bila satu gagal, semuanya batal.
+        DB::transaction(function () use ($request, $validated, $slug) {
+            $product = Product::create([
+                'category_id' => $validated['category_id'],
+                'name' => $validated['name'],
+                'slug' => $slug,
+                'brand' => $validated['brand'] ?? '',
+                'model_code' => $validated['model_code'] ?? '',
+                'specifications' => $validated['specifications'] ?? '',
+                'description' => $validated['description'] ?? '',
+                'price_full_day' => $validated['price_full_day'],
+                'price_half_day' => $validated['price_half_day'],
+                'total_stock' => $validated['total_stock'],
+                'is_available' => true,
+            ]);
 
-        // Upload and handle images (up to 20 images)
-        $uploadedCount = 0;
+            // Upload and handle images (up to 20 images)
+            $uploadedCount = 0;
 
-        // Handle uploaded files
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $index => $file) {
-                if ($uploadedCount >= 20) break;
-                $path = $file->store('products', 'public');
-                ProductImage::create([
-                    'product_id' => $product->id,
-                    'image_path' => Storage::url($path),
-                    'caption' => 'Foto Unit #' . ($uploadedCount + 1),
-                    'is_primary' => $uploadedCount === 0,
-                    'sort_order' => $uploadedCount + 1,
-                ]);
-                $uploadedCount++;
-            }
-        }
-
-        // Handle direct image URLs (from media library or stitch demo)
-        if ($request->filled('image_urls') && $uploadedCount < 20) {
-            foreach ($request->input('image_urls') as $url) {
-                if ($uploadedCount >= 20) break;
-                if (!empty($url)) {
+            // Handle uploaded files
+            if ($request->hasFile('images')) {
+                foreach ($request->file('images') as $index => $file) {
+                    if ($uploadedCount >= 20) break;
                     ProductImage::create([
                         'product_id' => $product->id,
-                        'image_path' => $url,
+                        'image_path' => ImageOptimizer::store($file, 'products'),
                         'caption' => 'Foto Unit #' . ($uploadedCount + 1),
                         'is_primary' => $uploadedCount === 0,
                         'sort_order' => $uploadedCount + 1,
@@ -121,7 +110,24 @@ class GearCatalogController extends Controller
                     $uploadedCount++;
                 }
             }
-        }
+
+            // Handle direct image URLs (from media library or stitch demo)
+            if ($request->filled('image_urls') && $uploadedCount < 20) {
+                foreach ($request->input('image_urls') as $url) {
+                    if ($uploadedCount >= 20) break;
+                    if (!empty($url)) {
+                        ProductImage::create([
+                            'product_id' => $product->id,
+                            'image_path' => $url,
+                            'caption' => 'Foto Unit #' . ($uploadedCount + 1),
+                            'is_primary' => $uploadedCount === 0,
+                            'sort_order' => $uploadedCount + 1,
+                        ]);
+                        $uploadedCount++;
+                    }
+                }
+            }
+        });
 
         return redirect()->route('admin.catalog.index')->with('success', 'Alat berhasil ditambahkan ke katalog.');
     }
@@ -149,44 +155,32 @@ class GearCatalogController extends Controller
     {
         $validated = $request->validated();
 
-        $product->update([
-            'category_id' => $validated['category_id'],
-            'name' => $validated['name'],
-            'brand' => $validated['brand'] ?? '',
-            'model_code' => $validated['model_code'] ?? '',
-            'specifications' => $validated['specifications'] ?? '',
-            'description' => $validated['description'] ?? '',
-            'price_full_day' => $validated['price_full_day'],
-            'price_half_day' => $validated['price_half_day'],
-            'total_stock' => $validated['total_stock'],
-            'is_available' => $request->boolean('is_available', true),
-        ]);
+        // Alat dan fotonya disimpan bersama: bila satu gagal, semuanya batal.
+        DB::transaction(function () use ($request, $validated, $product) {
+            $this->ensureStockCoversBookings($product, (int) $validated['total_stock']);
 
-        $currentCount = $product->images()->count();
+            $product->update([
+                'category_id' => $validated['category_id'],
+                'name' => $validated['name'],
+                'brand' => $validated['brand'] ?? '',
+                'model_code' => $validated['model_code'] ?? '',
+                'specifications' => $validated['specifications'] ?? '',
+                'description' => $validated['description'] ?? '',
+                'price_full_day' => $validated['price_full_day'],
+                'price_half_day' => $validated['price_half_day'],
+                'total_stock' => $validated['total_stock'],
+                'is_available' => $request->boolean('is_available', true),
+            ]);
 
-        // Upload additional images (up to 20 total)
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $file) {
-                if ($currentCount >= 20) break;
-                $path = $file->store('products', 'public');
-                ProductImage::create([
-                    'product_id' => $product->id,
-                    'image_path' => Storage::url($path),
-                    'caption' => 'Foto Unit #' . ($currentCount + 1),
-                    'is_primary' => $currentCount === 0,
-                    'sort_order' => $currentCount + 1,
-                ]);
-                $currentCount++;
-            }
-        }
+            $currentCount = $product->images()->count();
 
-        if ($request->filled('image_urls')) {
-            foreach ($request->input('image_urls') as $url) {
-                if ($currentCount >= 20) break;
-                if (!empty($url)) {
+            // Upload additional images (up to 20 total)
+            if ($request->hasFile('images')) {
+                foreach ($request->file('images') as $file) {
+                    if ($currentCount >= 20) break;
                     ProductImage::create([
                         'product_id' => $product->id,
-                        'image_path' => $url,
+                        'image_path' => ImageOptimizer::store($file, 'products'),
                         'caption' => 'Foto Unit #' . ($currentCount + 1),
                         'is_primary' => $currentCount === 0,
                         'sort_order' => $currentCount + 1,
@@ -194,17 +188,55 @@ class GearCatalogController extends Controller
                     $currentCount++;
                 }
             }
-        }
 
-        // Set primary image
-        if ($request->filled('primary_image_id')) {
-            ProductImage::where('product_id', $product->id)->update(['is_primary' => false]);
-            ProductImage::where('id', $request->input('primary_image_id'))
-                ->where('product_id', $product->id)
-                ->update(['is_primary' => true]);
-        }
+            if ($request->filled('image_urls')) {
+                foreach ($request->input('image_urls') as $url) {
+                    if ($currentCount >= 20) break;
+                    if (!empty($url)) {
+                        ProductImage::create([
+                            'product_id' => $product->id,
+                            'image_path' => $url,
+                            'caption' => 'Foto Unit #' . ($currentCount + 1),
+                            'is_primary' => $currentCount === 0,
+                            'sort_order' => $currentCount + 1,
+                        ]);
+                        $currentCount++;
+                    }
+                }
+            }
+
+            // Set primary image
+            if ($request->filled('primary_image_id')) {
+                ProductImage::where('product_id', $product->id)->update(['is_primary' => false]);
+                ProductImage::where('id', $request->input('primary_image_id'))
+                    ->where('product_id', $product->id)
+                    ->update(['is_primary' => true]);
+            }
+        });
 
         return redirect()->route('admin.catalog.index')->with('success', 'Alat berhasil diperbarui.');
+    }
+
+    /**
+     * Stok tidak boleh turun di bawah unit yang sudah dibooking, baik yang sedang
+     * disewa maupun yang akan datang. Baris alat dikunci agar booking yang masuk
+     * bersamaan ikut terhitung.
+     */
+    private function ensureStockCoversBookings(Product $product, int $newStock): void
+    {
+        $currentStock = Product::whereKey($product->id)->lockForUpdate()->firstOrFail()->total_stock;
+
+        if ($newStock >= $currentStock) {
+            return;
+        }
+
+        $booked = Rental::bookedUnits($product->id, now(), now()->addYears(100));
+
+        if ($newStock < $booked) {
+            throw ValidationException::withMessages([
+                'total_stock' => "Stok tidak bisa kurang dari {$booked} unit karena sudah dibooking sebanyak itu. Selesaikan atau batalkan bookingnya dulu.",
+            ]);
+        }
     }
 
     public function destroy(Product $product): RedirectResponse

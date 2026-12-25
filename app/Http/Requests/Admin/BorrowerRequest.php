@@ -34,7 +34,7 @@ class BorrowerRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'regex:/^[\pL\s.\'-]+$/u', 'max:50'],
-            'whatsapp_number' => ['required', 'string', ...ValidationRules::WHATSAPP],
+            'whatsapp_number' => ['required', 'string', ...ValidationRules::WHATSAPP, $this->uniqueWhatsappRule()],
             'email' => ['required', 'email', 'max:100'],
             'address' => ['required', 'string', 'max:255'],
             'selfie' => $selfie,
@@ -42,6 +42,29 @@ class BorrowerRequest extends FormRequest
             'ktp' => $ktp,
             'ktp_url' => ['nullable', 'string', $this->photoPathRule('ktp_path')],
         ];
+    }
+
+    /**
+     * Satu nomor WhatsApp hanya untuk satu peminjam. Nomor yang tidak diubah
+     * tetap diterima, supaya data lama yang terlanjur dobel masih bisa diedit.
+     */
+    private function uniqueWhatsappRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) {
+            $borrower = $this->route('borrower');
+
+            if ($borrower && $value === $borrower->whatsapp_number) {
+                return;
+            }
+
+            $owner = Borrower::sameWhatsapp((string) $value)
+                ->when($borrower, fn ($q) => $q->whereKeyNot($borrower->getKey()))
+                ->first();
+
+            if ($owner) {
+                $fail("Nomor WhatsApp ini sudah dipakai peminjam '{$owner->name}'.");
+            }
+        };
     }
 
     /**

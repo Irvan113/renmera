@@ -1,6 +1,7 @@
 <template>
   <article class="group relative flex flex-col bg-surface-clean rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-300 border border-border-subtle/50">
     
+    <!-- Seluruh kartu membuka detail: area klik tautan "Detail" dibentangkan ke seluruh kartu -->
     <!-- Bagian Atas: Gambar Alat (Bisa Diklik ke Detail) -->
     <Link prefetch
       :href="`/katalog/${product.slug}`" 
@@ -9,6 +10,8 @@
       <img 
         :src="productImage" 
         :alt="product.name" 
+        loading="lazy"
+        decoding="async"
         class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
       />
       
@@ -26,7 +29,7 @@
         </span>
         <Link prefetch
           :href="`/katalog/${product.slug}`"
-          class="font-headline-sm text-sm font-bold text-on-surface hover:text-primary transition-colors line-clamp-2 mt-0.5"
+          class="font-headline-sm text-sm font-bold text-on-surface group-hover:text-primary transition-colors line-clamp-2 mt-0.5"
           :title="product.name"
         >
           {{ product.name }}
@@ -54,7 +57,7 @@
       <div class="flex items-center justify-between pt-1">
         <Link prefetch
           :href="`/katalog/${product.slug}`"
-          class="text-xs text-secondary hover:text-on-surface font-medium flex items-center gap-0.5"
+          class="text-xs text-secondary group-hover:text-on-surface font-medium flex items-center gap-0.5 after:absolute after:inset-0"
         >
           <span>Detail</span>
           <span class="material-symbols-outlined text-[16px]">chevron_right</span>
@@ -63,10 +66,11 @@
         <button 
           type="button"
           @click.stop="handleAddToCart"
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all active:scale-95"
+          :disabled="isOutOfStock"
+          class="relative z-10 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-semibold shadow-xs transition-all active:scale-95"
         >
           <span class="material-symbols-outlined text-[16px]">add_shopping_cart</span>
-          <span>+ Keranjang</span>
+          <span>{{ isOutOfStock ? 'Stok Habis' : '+ Keranjang' }}</span>
         </button>
       </div>
     </div>
@@ -90,10 +94,12 @@ const emit = defineEmits(['added']);
 const { addItem, formatCurrency } = useCart();
 
 const productImage = computed(() => {
-  return props.product.primary_image?.image_path || 
-         props.product.images?.[0]?.image_path || 
+  return props.product.primary_image?.thumb_path || 
+         props.product.images?.[0]?.thumb_path || 
          '/images/placeholder-camera.svg';
 });
+
+const isOutOfStock = computed(() => Number(props.product.total_stock) < 1);
 
 const handleAddToCart = () => {
   addItem(props.product, '24_jam');

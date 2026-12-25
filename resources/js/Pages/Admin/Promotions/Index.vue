@@ -210,6 +210,7 @@
                 placeholder="Contoh: Paket Indie Film Pro (FX3 + 24-70 GM II + RS3 Pro)" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="comboForm.errors.name" class="text-[12px] text-error">{{ comboForm.errors.name }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -220,6 +221,7 @@
                 placeholder="Hemat Rp 280.000" 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="comboForm.errors.badge" class="text-[12px] text-error">{{ comboForm.errors.badge }}</span>
             </div>
 
             <div class="flex flex-col gap-1 md:col-span-2">
@@ -230,6 +232,7 @@
                 placeholder="Sudah termasuk top handle XLR, cage Tilta, baterai cadangan..." 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none leading-relaxed"
               ></textarea>
+              <span v-if="comboForm.errors.description" class="text-[12px] text-error">{{ comboForm.errors.description }}</span>
             </div>
 
             <div class="flex flex-col gap-1">
@@ -244,6 +247,7 @@
                   class="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none font-bold"
                 />
               </div>
+              <span v-if="comboForm.errors.price" class="text-[12px] text-error">{{ comboForm.errors.price }}</span>
             </div>
 
             <div class="flex flex-col gap-1 md:col-span-3">
@@ -254,6 +258,7 @@
                 placeholder="https://..." 
                 class="px-3 py-2 rounded-lg bg-surface-clean text-xs text-on-surface border border-border-subtle focus:outline-none"
               />
+              <span v-if="comboForm.errors.image_url" class="text-[12px] text-error">{{ comboForm.errors.image_url }}</span>
             </div>
 
             <!-- Pilih Alat yang Digabungkan -->

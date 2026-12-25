@@ -6,11 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Banner;
 use App\Models\Carousel;
 use App\Models\ShopSetting;
+use App\Support\ImageOptimizer;
 use App\Support\MediaFile;
 use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,6 +23,8 @@ class MediaCmsController extends Controller
         'badge_text.max' => 'Badge maksimal 100 karakter.',
         'subtitle.max' => 'Keterangan maksimal 255 karakter.',
         'target_url.max' => 'Link tujuan maksimal 255 karakter.',
+        'target_url.regex' => 'Link tujuan harus diawali / (halaman di situs ini) atau https://.',
+        'logo_url.max' => 'URL logo maksimal 255 karakter.',
         'image_url.max' => 'URL gambar maksimal 255 karakter.',
         'sort_order.required' => 'Urutan wajib diisi.',
         'sort_order.integer' => 'Urutan harus berupa angka bulat.',
@@ -65,17 +67,16 @@ class MediaCmsController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'subtitle' => ['nullable', 'string'],
+            'subtitle' => ['nullable', 'string', 'max:255'],
             'badge_text' => ['nullable', 'string', 'max:100'],
-            'target_url' => ['nullable', 'string'],
+            'target_url' => ['nullable', ...ValidationRules::LINK],
             'image' => ['nullable', ...ValidationRules::IMAGE],
-            'image_url' => ['nullable', 'string'],
+            'image_url' => ['nullable', 'string', 'max:255'],
         ], self::MESSAGES);
 
         $imagePath = $validated['image_url'] ?? '';
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('carousels', 'public');
-            $imagePath = Storage::url($path);
+            $imagePath = ImageOptimizer::store($request->file('image'), 'carousels');
         }
 
         if (empty($imagePath)) {
@@ -106,7 +107,7 @@ class MediaCmsController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'subtitle' => ['nullable', 'string', 'max:255'],
             'badge_text' => ['nullable', 'string', 'max:100'],
-            'target_url' => ['nullable', 'string', 'max:255'],
+            'target_url' => ['nullable', ...ValidationRules::LINK],
             'sort_order' => ['required', 'integer', 'min:1', 'max:999', Rule::unique('carousels', 'sort_order')->ignore($carousel->id)],
             'image' => ['nullable', ...ValidationRules::IMAGE],
             'image_url' => ['nullable', 'string', 'max:255'],
@@ -115,8 +116,7 @@ class MediaCmsController extends Controller
         $oldImagePath = $carousel->image_path;
         $imagePath = $validated['image_url'] ?? $oldImagePath;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('carousels', 'public');
-            $imagePath = Storage::url($path);
+            $imagePath = ImageOptimizer::store($request->file('image'), 'carousels');
         }
 
         $carousel->update([
@@ -174,8 +174,7 @@ class MediaCmsController extends Controller
 
         $imagePath = $validated['image_url'] ?? null;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('banners', 'public');
-            $imagePath = Storage::url($path);
+            $imagePath = ImageOptimizer::store($request->file('image'), 'banners');
         }
 
         // Kolom title pada tabel banners wajib terisi, jadi diisi teks kosong.
@@ -217,13 +216,12 @@ class MediaCmsController extends Controller
     {
         $request->validate([
             'logo' => ['nullable', ...ValidationRules::IMAGE],
-            'logo_url' => ['nullable', 'string'],
+            'logo_url' => ['nullable', 'string', 'max:255'],
         ], self::MESSAGES);
 
         $logoPath = $request->input('logo_url');
         if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('brand', 'public');
-            $logoPath = Storage::url($path);
+            $logoPath = ImageOptimizer::storeLogo($request->file('logo'));
         }
 
         if ($logoPath) {

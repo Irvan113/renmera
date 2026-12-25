@@ -254,7 +254,7 @@ class BookingController extends Controller
             }
 
             if ($validated['borrower_mode'] === 'new'
-                && Borrower::where('whatsapp_number', $validated['whatsapp_number'])->exists()) {
+                && Borrower::sameWhatsapp($validated['whatsapp_number'])->exists()) {
                 throw ValidationException::withMessages([
                     'whatsapp_number' => 'Nomor WhatsApp ini sudah terdaftar di Data Peminjam. Pilih peminjam yang sudah ada.',
                 ]);
@@ -518,6 +518,10 @@ class BookingController extends Controller
     {
         $validated = $request->validated();
 
+        if (! $product->is_available) {
+            return back()->with('error', "{$product->name} sedang nonaktif, jadi tidak bisa dibooking. Aktifkan dulu di Kelola Katalog.");
+        }
+
         $borrower = Borrower::findOrFail($validated['borrower_id']);
 
         $saved = DB::transaction(function () use ($product, $borrower, $validated) {
@@ -568,6 +572,13 @@ class BookingController extends Controller
      */
     public function updateBooking(RentalRequest $request, Rental $rental): RedirectResponse
     {
+        // SRS 6.1-l-1: riwayat (selesai atau batal) hanya dapat dilihat dan dicari.
+        if (in_array($rental->status, ['completed', 'cancelled'], true)) {
+            throw ValidationException::withMessages([
+                'status' => 'Booking yang sudah selesai atau batal tidak bisa diubah lagi. Buat booking baru bila alatnya disewa kembali.',
+            ]);
+        }
+
         $validated = $request->validated();
 
         $approved = $rental->wasApproved();

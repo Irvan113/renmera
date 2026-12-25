@@ -37,7 +37,7 @@ class BatchBookingRequest extends FormRequest
             'duration_type' => ['required', Rule::in(['24_jam', '12_jam'])],
 
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
+            'items.*.product_id' => ['required', 'integer', 'distinct', Rule::exists('products', 'id')->where('is_available', true)],
             'items.*.qty' => ['required', 'integer', 'min:1', 'max:99'],
 
             'notes' => ['nullable', 'string', 'max:500'],
@@ -69,6 +69,7 @@ class BatchBookingRequest extends FormRequest
             'end_date.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
             'items.required' => 'Tambahkan minimal satu alat untuk booking ini.',
             'items.*.product_id.required' => 'Pilih alat untuk setiap baris booking.',
+            'items.*.product_id.exists' => 'Alat ini tidak ditemukan atau sedang nonaktif, jadi tidak bisa dibooking.',
             'items.*.product_id.distinct' => 'Alat yang sama tidak boleh dipilih dua kali. Ubah jumlah (qty) pada baris tersebut.',
             'items.*.qty.required' => 'Jumlah unit wajib diisi.',
             'items.*.qty.min' => 'Jumlah unit minimal 1.',

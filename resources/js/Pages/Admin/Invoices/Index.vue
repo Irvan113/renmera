@@ -529,7 +529,7 @@ const props = defineProps({
 
 const page = usePage();
 const shop = computed(() => page.props.shop || {});
-const { formatCurrency } = useCart();
+const { formatCurrency, normalizeWhatsAppNumber } = useCart();
 
 const showCreateForm = ref(false);
 
@@ -588,7 +588,7 @@ const borrowerBookings = computed(() => {
 const selectedBooking = computed(() => props.bookings.find((b) => b.rental_id === form.rental_id) || null);
 
 const waUrl = computed(() => {
-  const cleanNumber = (selectedBorrower.value?.whatsapp_number || '').replace(/\D/g, '');
+  const cleanNumber = normalizeWhatsAppNumber(selectedBorrower.value?.whatsapp_number);
   let text = `*Invoice ${shop.value.name || 'CinemaGear'}*\n`;
   text += `Kepada: ${form.recipient_name || selectedBorrower.value?.name || '-'}\n`;
   text += `Tanggal: ${form.invoice_date || '-'}\n\n`;

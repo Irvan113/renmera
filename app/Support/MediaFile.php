@@ -70,7 +70,7 @@ class MediaFile
         [$disk, $path] = $resolved;
 
         if (self::isInside($path, $folder) && ($disk === 'public' || $folder === 'borrowers')) {
-            Storage::disk($disk)->delete($path);
+            Storage::disk($disk)->delete(ImageOptimizer::files($path));
         }
     }
 

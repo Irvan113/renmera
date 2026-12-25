@@ -158,8 +158,8 @@
 
           <!-- Click Hint -->
           <button type="button" @click.stop="openEditModal(rental)" class="flex items-center gap-2 text-xs text-primary font-bold hover:underline">
-            <span>Edit / Perpanjang / Hapus</span>
-            <span class="material-symbols-outlined text-[18px]">edit_note</span>
+            <span>{{ isHistory(rental) ? 'Lihat Riwayat' : 'Edit / Perpanjang / Hapus' }}</span>
+            <span class="material-symbols-outlined text-[18px]">{{ isHistory(rental) ? 'history' : 'edit_note' }}</span>
           </button>
         </div>
 
@@ -645,7 +645,15 @@ const toInputDateTime = (value) => {
   return new Date(value).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').substring(0, 16);
 };
 
+/** Booking selesai atau batal hanya bisa dilihat di Riwayat Peminjaman. */
+const isHistory = (rental) => ['completed', 'cancelled'].includes(rental.status);
+
 const openEditModal = (rental) => {
+  if (isHistory(rental)) {
+    router.visit(`/admin/riwayat-peminjaman/${rental.id}`);
+    return;
+  }
+
   selectedRental.value = rental;
   editForm.clearErrors();
   extForm.reset();

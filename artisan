@@ -25,7 +25,20 @@ if (($_SERVER['argv'][1] ?? '') === 'serve') {
         }
     }
 
-    foreach (['PHP_INI_SCAN_DIR', 'RENMERA_OPCACHE'] as $name) {
+    // Ekstensi gd dibutuhkan untuk mengecilkan foto yang diunggah.
+    if (! extension_loaded('gd')) {
+        $gdFile = PHP_OS_FAMILY === 'Windows' ? 'php_gd.dll' : 'gd.so';
+
+        foreach ([ini_get('extension_dir'), dirname(PHP_BINARY).DIRECTORY_SEPARATOR.'ext'] as $extensionDir) {
+            if ($gdPath = realpath($extensionDir.DIRECTORY_SEPARATOR.$gdFile)) {
+                $_SERVER['RENMERA_GD'] = $gdPath;
+                $_SERVER['PHP_INI_SCAN_DIR'] .= PATH_SEPARATOR.__DIR__.DIRECTORY_SEPARATOR.'php'.DIRECTORY_SEPARATOR.'gd';
+                break;
+            }
+        }
+    }
+
+    foreach (['PHP_INI_SCAN_DIR', 'RENMERA_OPCACHE', 'RENMERA_GD'] as $name) {
         if (isset($_SERVER[$name])) {
             putenv($name.'='.$_SERVER[$name]);
             unset($_ENV[$name]);

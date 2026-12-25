@@ -132,7 +132,7 @@
             <!-- Col 3: Kontak WhatsApp (2 Cols) -->
             <div class="xl:col-span-2 flex items-center gap-2">
               <a 
-                :href="`https://wa.me/${cleanNumber(b.whatsapp_number)}`" 
+                :href="`https://wa.me/${normalizeWhatsAppNumber(b.whatsapp_number)}`" 
                 target="_blank" 
                 :aria-label="`Chat WhatsApp ${b.name}`"
                 class="w-8 h-8 rounded-full bg-whatsapp-cta/15 text-whatsapp-cta flex items-center justify-center hover:bg-whatsapp-cta hover:text-white transition-colors shrink-0"
@@ -383,6 +383,7 @@
 import { ref } from 'vue';
 import { Head, useForm, Link, router } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { useCart } from '@/Composables/useCart';
 import { useEscape } from '@/Composables/useEscape';
 import { useConfirm } from '@/Composables/useConfirm';
 
@@ -424,9 +425,7 @@ const resetSearch = () => {
   handleSearch();
 };
 
-const cleanNumber = (num) => {
-  return (num || '').replace(/\D/g, '');
-};
+const { normalizeWhatsAppNumber } = useCart();
 
 const openModalCreate = () => {
   isEditing.value = false;

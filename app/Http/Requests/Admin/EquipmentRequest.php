@@ -25,11 +25,11 @@ class EquipmentRequest extends FormRequest
             'name' => ['required', 'string', ...ValidationRules::GEAR_NAME],
             'brand' => ['nullable', 'string', 'max:100'],
             'model_code' => ['nullable', 'string', 'max:100'],
-            'specifications' => ['nullable', 'string'],
+            'specifications' => ['nullable', 'string', 'max:10000'],
             'description' => ['required', 'string', 'max:1000'],
-            'price_full_day' => ['required', 'numeric', 'gt:0'],
+            'price_full_day' => ['required', 'numeric', 'gt:0', ValidationRules::MAX_PRICE],
             'price_half_day' => ['required', 'numeric', 'gt:0', 'lte:price_full_day'],
-            'total_stock' => ['required', 'integer', 'min:1'],
+            'total_stock' => ['required', 'integer', 'min:1', 'max:9999'],
             'is_available' => ['boolean'],
 
             // Minimal 1 foto (unggahan baru atau URL media) dan maksimal 20.
@@ -40,7 +40,7 @@ class EquipmentRequest extends FormRequest
             ]),
             'images.*' => ValidationRules::IMAGE,
             'image_urls' => ['nullable', 'array', 'max:20'],
-            'image_urls.*' => ['nullable', 'string'],
+            'image_urls.*' => ['nullable', 'string', 'max:255'],
             'primary_image_id' => ['nullable', 'integer'],
         ];
     }
@@ -53,6 +53,10 @@ class EquipmentRequest extends FormRequest
             'description.required' => 'Deskripsi detail wajib diisi.',
             'description.max' => 'Deskripsi detail maksimal 1.000 karakter.',
             'price_full_day.gt' => 'Harga per hari harus lebih dari 0.',
+            'price_full_day.max' => ValidationRules::MAX_PRICE_MESSAGE,
+            'specifications.max' => 'Spesifikasi maksimal 10.000 karakter.',
+            'image_urls.*.max' => 'URL foto maksimal 255 karakter.',
+            'total_stock.max' => 'Jumlah stok maksimal 9.999 unit.',
             'price_half_day.gt' => 'Harga per setengah hari harus lebih dari 0.',
             'price_half_day.lte' => 'Harga per setengah hari tidak boleh lebih besar daripada harga per hari.',
             'images.required_without' => 'Foto alat wajib diunggah minimal 1 foto.',

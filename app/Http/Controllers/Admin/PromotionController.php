@@ -6,10 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\ComboPackage;
 use App\Models\Product;
 use App\Models\Promotion;
+use App\Support\ImageOptimizer;
 use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -92,18 +92,23 @@ class PromotionController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'badge' => ['nullable', 'string', 'max:100'],
-            'description' => ['nullable', 'string'],
-            'price' => ['required', 'numeric', 'min:0'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'price' => ['required', 'numeric', 'min:0', ValidationRules::MAX_PRICE],
             'product_ids' => ['required', 'array', 'min:1'],
             'product_ids.*' => ['exists:products,id'],
             'image' => ['nullable', ...ValidationRules::IMAGE],
-            'image_url' => ['nullable', 'string'],
+            'image_url' => ['nullable', 'string', 'max:255'],
+        ], [
+            'name.max' => 'Nama paket maksimal 255 karakter.',
+            'badge.max' => 'Badge maksimal 100 karakter.',
+            'description.max' => 'Deskripsi maksimal 5.000 karakter.',
+            'price.max' => ValidationRules::MAX_PRICE_MESSAGE,
+            'image_url.max' => 'URL gambar maksimal 255 karakter.',
         ]);
 
         $imagePath = $validated['image_url'] ?? null;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('combos', 'public');
-            $imagePath = Storage::url($path);
+            $imagePath = ImageOptimizer::store($request->file('image'), 'combos');
         }
 
         ComboPackage::create([

@@ -31,6 +31,14 @@ class ValidationRules
     /** Nama peralatan: huruf, angka, spasi, tanda hubung, maks 50 (SRS 6.1-d-1). */
     public const GEAR_NAME = ['regex:/^[\pL\pN\s\-().\/+&,\']+$/u', 'max:50'];
 
+    /** Batas kolom harga di database: decimal(12,2). */
+    public const MAX_PRICE = 'max:9999999999';
+
+    public const MAX_PRICE_MESSAGE = 'Harga maksimal Rp 9.999.999.999.';
+
+    /** Link tujuan: halaman di situs ini (diawali /) atau alamat http(s). */
+    public const LINK = ['string', 'max:255', 'regex:#^(/|https?://)#i'];
+
     /**
      * Periksa kata kunci pencarian. Bila tidak sah, halaman yang sama dibuka
      * lagi tanpa kata kunci itu. Halaman sebelumnya tidak dipakai karena bisa

@@ -87,6 +87,9 @@ class AuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        // Data panel di riwayat browser tidak bisa dibuka lagi lewat tombol Back.
+        Inertia::clearHistory();
+
         return redirect()->route('admin.login');
     }
 

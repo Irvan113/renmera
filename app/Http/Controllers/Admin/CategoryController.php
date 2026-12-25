@@ -7,6 +7,7 @@ use App\Models\Category;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -29,7 +30,12 @@ class CategoryController extends Controller
             'description' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $slug = Str::slug($validated['name']);
+        if (Category::whereRaw('LOWER(name) = ?', [mb_strtolower($validated['name'])])->exists()) {
+            throw ValidationException::withMessages(['name' => "Kategori '{$validated['name']}' sudah ada."]);
+        }
+
+        // Nama tanpa huruf Latin menghasilkan slug kosong.
+        $slug = Str::slug($validated['name']) ?: 'kategori';
         $original = $slug;
         $c = 1;
         while (Category::where('slug', $slug)->exists()) {

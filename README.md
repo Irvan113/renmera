@@ -253,9 +253,66 @@ Akses <http://localhost:8000>.
 
 ---
 
+## Cadangan (Backup)
+
+`run-server.bat` membuat cadangan database dan foto satu kali per hari saat server dinyalakan. Letaknya di `storage/app/cadangan`, dan 30 cadangan database terakhir disimpan.
+
+**Pindahkan ke drive lain** dengan mengisi `.env`, karena cadangan di drive yang sama ikut hilang bila drive itu rusak:
+
+```env
+BACKUP_PATH=E:/cadangan-renmera
+```
+
+```bash
+php artisan cadangan:buat        # Buat cadangan sekarang
+php artisan cadangan:pulihkan    # Pilih cadangan, lalu kembalikan database dan foto yang hilang
+```
+
+Folder cadangan berisi foto KTP peminjam, termasuk yang sudah dihapus dari aplikasi. Jangan taruh di folder yang dibagikan ke orang lain.
+
+---
+
+## Membuka Situs untuk Umum
+
+1. Siapkan hosting dengan PHP 8.2+ (ekstensi `gd` dan `pdo_mysql`), MySQL, dan HTTPS. Arahkan domain ke folder `public`, bukan ke folder utama. Jangan memakai `php artisan serve`.
+2. Isi `.env` di hosting:
+
+   ```env
+   APP_ENV=production
+   APP_DEBUG=false
+   APP_URL=https://domain-anda.com
+   DB_USERNAME=akun_khusus
+   DB_PASSWORD=password_yang_kuat
+   BACKUP_PATH=/folder/di/luar/aplikasi
+   ```
+
+   Bila hosting memakai proxy atau CDN, isi juga `TRUSTED_PROXIES` dengan alamat IP-nya.
+3. Jalankan:
+
+   ```bash
+   composer install --no-dev --optimize-autoloader
+   npm ci && npm run build
+   php artisan key:generate          # hanya sekali, saat pertama memasang
+   php artisan migrate --force
+   php artisan storage:link
+   php artisan optimize
+   ```
+4. Pasang cron agar cadangan dibuat tiap malam pukul 02.00:
+
+   ```cron
+   * * * * * cd /folder/aplikasi && php artisan schedule:run >> /dev/null 2>&1
+   ```
+5. Ganti semua password bawaan lewat menu Kelola Admin.
+6. Jalankan `php artisan siap:online` dan bereskan semua yang masih `[BELUM]`.
+7. Daftarkan `https://domain-anda.com/sitemap.xml` di Google Search Console.
+
+---
+
 ## Perintah Berguna
 
 ```bash
+php artisan foto:kecilkan          # Kecilkan foto lama (foto asli tidak dihapus)
+php artisan siap:online            # Periksa kesiapan sebelum situs dibuka untuk umum
 php artisan migrate:fresh --seed   # Reset database dan isi ulang data awal
 php artisan optimize:clear         # Bersihkan cache config/route/view
 ```
@@ -273,4 +330,5 @@ php artisan optimize:clear         # Bersihkan cache config/route/view
 | `No application encryption key` | Jalankan `php artisan key:generate`. |
 | Foto di bawah 5 MB ditolak | Jalankan server lewat `php artisan serve` atau `run-server.bat`. Di hosting, batas unggah diatur di `public/.user.ini`. |
 | Gambar upload tidak tampil | Jalankan `php artisan storage:link`. |
+| Ikon tampil sebagai tulisan | Tambahkan nama ikonnya di `config/icons.php`. |
 | Error permission di macOS | `chmod -R 775 storage bootstrap/cache`. |

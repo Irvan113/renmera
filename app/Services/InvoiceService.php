@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Invoice;
 use App\Models\Promotion;
 use App\Models\Rental;
+use App\Models\ShopSetting;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -13,19 +14,24 @@ class InvoiceService
 {
     /**
      * Nomor invoice berurutan per bulan dengan format INV-RNM-YYYYMM-0001.
-     * Pengecekan dilakukan berulang agar tidak pernah duplikat.
+     * Nomor terakhir disimpan, jadi nomor invoice yang dihapus tidak dipakai lagi.
+     * Panggil di dalam DB::transaction().
      */
     public function nextNumber(): string
     {
         $prefix = 'INV-RNM-'.now()->format('Ym').'-';
-        $seq = Invoice::where('invoice_number', 'like', $prefix.'%')->count() + 1;
+        $counterKey = 'invoice_last_'.now()->format('Ym');
 
-        do {
-            $number = $prefix.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-            $seq++;
-        } while (Invoice::where('invoice_number', $number)->exists());
+        $lastIssued = (int) ShopSetting::where('key', $counterKey)->lockForUpdate()->value('value');
+        $highest = (int) Invoice::where('invoice_number', 'like', $prefix.'%')
+            ->pluck('invoice_number')
+            ->map(fn (string $number) => (int) substr($number, strlen($prefix)))
+            ->max();
 
-        return $number;
+        $next = max($lastIssued, $highest) + 1;
+        ShopSetting::set($counterKey, (string) $next);
+
+        return $prefix.str_pad((string) $next, 4, '0', STR_PAD_LEFT);
     }
 
     /**

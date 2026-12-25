@@ -110,6 +110,67 @@ const itemPromoDiscount = (item, promotions) => {
     return Math.min(total, Math.round((total * promo.percentage) / 100));
 };
 
+/**
+ * Stok untuk isi keranjang dari server: alat yang dipakai tiap baris dan unit
+ * yang tersedia per alat. Status: 'loading', 'ready', atau 'error'.
+ */
+const stock = ref({ items: {}, products: {} });
+const stockStatus = ref('loading');
+let stockRequest = 0;
+
+/** Ambil stok terbaru. Tanpa tanggal, yang dipakai adalah seluruh stok toko. */
+const refreshStock = async (startDate = '', endDate = '') => {
+    const request = ++stockRequest;
+
+    if (items.value.length === 0) {
+        stock.value = { items: {}, products: {} };
+        stockStatus.value = 'ready';
+        return;
+    }
+
+    stockStatus.value = 'loading';
+
+    const params = new URLSearchParams();
+    items.value.forEach((item) => params.append('ids[]', item.id));
+    if (startDate && endDate) {
+        params.set('start_date', startDate);
+        params.set('end_date', endDate);
+    }
+
+    try {
+        const response = await fetch(`/keranjang/stok?${params.toString()}`, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (request !== stockRequest) return;
+
+        stock.value = data;
+        stockStatus.value = 'ready';
+    } catch (e) {
+        if (request === stockRequest) stockStatus.value = 'error';
+    }
+};
+
+/**
+ * Batas jumlah satu baris keranjang. Alat yang juga dipakai baris lain (misalnya
+ * di dalam paket) dikurangi dulu. Null berarti stoknya belum diketahui.
+ */
+const stockLimit = (item) => {
+    const productIds = stock.value.items[item.id];
+    if (!productIds) return null;
+    if (productIds.length === 0) return { max: 0, available: 0, gone: true };
+
+    const limits = productIds.map((productId) => {
+        const { name, available } = stock.value.products[productId];
+        const usedByOthers = items.value
+            .filter((other) => other.id !== item.id && stock.value.items[other.id]?.includes(productId))
+            .reduce((sum, other) => sum + clampQty(other.qty), 0);
+
+        return { name, available, max: Math.max(0, available - usedByOthers), shared: usedByOthers > 0 };
+    });
+
+    return limits.reduce((lowest, limit) => (limit.max < lowest.max ? limit : lowest));
+};
+
 /** Persentase tanpa nol di belakang koma, misalnya 20 atau 12,5. */
 const formatPercent = (value) => (Number(value) || 0).toLocaleString('id-ID', { maximumFractionDigits: 2 });
 
@@ -165,7 +226,7 @@ export function useCart() {
                 qty: clampQty(qty),
                 start_date: period.start_date,
                 end_date: period.end_date,
-                image_path: product.primary_image?.image_path || product.images?.[0]?.image_path || '',
+                image_path: product.primary_image?.thumb_path || product.images?.[0]?.thumb_path || '',
                 specifications: product.specifications,
             });
         }
@@ -188,9 +249,35 @@ export function useCart() {
     const setQty = (productId, qty) => {
         const item = items.value.find((i) => i.id === productId);
         if (item) {
-            item.qty = clampQty(qty);
+            const limit = stockLimit(item);
+            const max = limit ? Math.max(MIN_QTY, limit.max) : MAX_QTY;
+            item.qty = Math.min(max, clampQty(qty));
             saveCart();
         }
+    };
+
+    /** Jumlahnya melebihi stok, atau barangnya sudah tidak disewakan. */
+    const isOverStock = (item) => {
+        const limit = stockLimit(item);
+        return limit !== null && clampQty(item.qty) > limit.max;
+    };
+
+    const hasOverStock = computed(() => items.value.some(isOverStock));
+
+    /** Keterangan stok, hanya bila jumlahnya sudah di batas atau melebihinya. */
+    const stockMessage = (item) => {
+        const limit = stockLimit(item);
+        if (!limit || clampQty(item.qty) < limit.max) return '';
+        if (limit.gone) return 'Sudah tidak tersedia. Hapus dari keranjang untuk melanjutkan.';
+
+        const onDates = period.value.start_date && period.value.end_date ? ' pada tanggal ini' : '';
+        const isCombo = String(item.id).startsWith('combo-');
+        const label = isCombo ? `Stok ${limit.name}` : 'Stok';
+
+        if (limit.available === 0) return `${label} habis${onDates}.`;
+
+        const shared = limit.shared ? ', termasuk yang dipakai barang lain di keranjang' : '';
+        return `${label} tersedia hanya ${limit.available} unit${onDates}${shared}.`;
     };
 
     /**
@@ -321,6 +408,12 @@ export function useCart() {
         removeItem,
         setDuration,
         setQty,
+        stockStatus,
+        refreshStock,
+        stockLimit,
+        isOverStock,
+        hasOverStock,
+        stockMessage,
         setRentalPeriod,
         validateRentalPeriod,
         clearCart,

@@ -2,7 +2,7 @@
   <section v-if="slides && slides.length > 0" @touchstart.passive="touchX = $event.touches[0].clientX" @touchend.passive="onSwipe" class="relative w-full overflow-hidden rounded-2xl bg-on-surface shadow-md">
     <!-- Carousel Track -->
     <div 
-      class="flex transition-transform duration-500 ease-out w-full"
+      class="flex transition-transform duration-500 ease-out motion-reduce:transition-none w-full"
       :style="{ transform: `translateX(-${currentIndex * 100}%)` }"
     >
       <div 
@@ -13,7 +13,7 @@
         <!-- Background Image -->
         <div 
           class="absolute inset-0 z-0 bg-cover bg-center"
-          :style="{ backgroundImage: `url('${slide.image_path}')` }"
+          :style="isLoaded(idx) ? { backgroundImage: `url('${slide.image_path}')` } : null"
         ></div>
         
         <!-- Gradient Overlay -->
@@ -55,54 +55,44 @@
       </div>
     </div>
 
-    <!-- Carousel Nav Buttons -->
+    <!-- Panah ganti slide: di sudut bawah pada ponsel agar tidak menutupi teks -->
     <button 
       v-if="slides.length > 1"
-      @click="prevSlide"
-      class="absolute left-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-on-surface/50 hover:bg-on-surface/80 text-surface-clean hidden md:flex items-center justify-center backdrop-blur-sm transition-all shadow-md active:scale-95"
+      type="button"
+      @click="goPrev"
+      class="absolute left-1 md:left-4 bottom-1 md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 w-11 h-11 rounded-full bg-on-surface/50 hover:bg-on-surface/80 text-surface-clean flex items-center justify-center backdrop-blur-sm transition-all shadow-md active:scale-95"
       aria-label="Slide sebelumnya"
     >
       <span class="material-symbols-outlined text-[20px]">arrow_back_ios_new</span>
     </button>
     <button 
       v-if="slides.length > 1"
-      @click="nextSlide"
-      class="absolute right-4 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-on-surface/50 hover:bg-on-surface/80 text-surface-clean hidden md:flex items-center justify-center backdrop-blur-sm transition-all shadow-md active:scale-95"
+      type="button"
+      @click="goNext"
+      class="absolute right-1 md:right-4 bottom-1 md:bottom-auto md:top-1/2 md:-translate-y-1/2 z-30 w-11 h-11 rounded-full bg-on-surface/50 hover:bg-on-surface/80 text-surface-clean flex items-center justify-center backdrop-blur-sm transition-all shadow-md active:scale-95"
       aria-label="Slide berikutnya"
     >
       <span class="material-symbols-outlined text-[20px]">arrow_forward_ios</span>
     </button>
 
-    <!-- Titik slide & tombol jeda -->
-    <div v-if="slides.length > 1" class="absolute bottom-1 left-1/2 -translate-x-1/2 z-30 flex items-center">
-      <button 
+    <!-- Penanda slide aktif (bukan tombol) -->
+    <div v-if="slides.length > 1" class="absolute bottom-1 left-1/2 -translate-x-1/2 z-30 flex items-center pointer-events-none" aria-hidden="true">
+      <span 
         v-for="(slide, idx) in slides" 
         :key="slide.id"
-        type="button"
-        @click="currentIndex = idx"
         class="h-11 min-w-[1.5rem] px-1 flex items-center justify-center"
-        :aria-label="`Slide ${idx + 1}`"
-        :aria-current="currentIndex === idx"
       >
         <span
           class="h-2 rounded-full transition-all"
           :class="currentIndex === idx ? 'w-7 bg-primary-container' : 'w-2 bg-surface-clean/70'"
         ></span>
-      </button>
-      <button
-        type="button"
-        @click="togglePlay"
-        class="w-11 h-11 flex items-center justify-center text-surface-clean"
-        :aria-label="isPlaying ? 'Jeda slide' : 'Putar slide'"
-      >
-        <span class="material-symbols-outlined text-[20px]">{{ isPlaying ? 'pause' : 'play_arrow' }}</span>
-      </button>
+      </span>
     </div>
   </section>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue';
+import { reactive, ref, watch, onMounted, onUnmounted } from 'vue';
 import { Link } from '@inertiajs/vue3';
 
 const props = defineProps({
@@ -115,6 +105,14 @@ const props = defineProps({
 const currentIndex = ref(0);
 let autoPlayTimer = null;
 
+// Gambar dimuat saat slidenya tampil atau sebentar lagi tampil, bukan semuanya sekaligus.
+const loaded = reactive(new Set());
+watch(currentIndex, (index) => {
+  const total = props.slides.length;
+  [index, index + 1, index - 1 + total].forEach((i) => loaded.add(i % total));
+}, { immediate: true });
+const isLoaded = (index) => loaded.has(index);
+
 const nextSlide = () => {
   if (props.slides.length === 0) return;
   currentIndex.value = (currentIndex.value + 1) % props.slides.length;
@@ -125,34 +123,32 @@ const prevSlide = () => {
   currentIndex.value = (currentIndex.value - 1 + props.slides.length) % props.slides.length;
 };
 
-const isPlaying = ref(false);
-
-const pause = () => {
-  clearInterval(autoPlayTimer);
-  isPlaying.value = false;
-};
-
 const play = () => {
   clearInterval(autoPlayTimer);
-  autoPlayTimer = setInterval(nextSlide, 6000);
-  isPlaying.value = true;
+  if (props.slides.length > 1) autoPlayTimer = setInterval(nextSlide, 6000);
 };
 
-const togglePlay = () => (isPlaying.value ? pause() : play());
+// Ganti manual: hitungan 6 detik diulang supaya slide tidak langsung berganti lagi.
+const goNext = () => {
+  nextSlide();
+  play();
+};
+
+const goPrev = () => {
+  prevSlide();
+  play();
+};
 
 // Geser dengan jari di ponsel.
 const touchX = ref(0);
 const onSwipe = (event) => {
   const distance = event.changedTouches[0].clientX - touchX.value;
   if (Math.abs(distance) < 50 || props.slides.length < 2) return;
-  if (distance < 0) nextSlide();
-  else prevSlide();
+  if (distance < 0) goNext();
+  else goPrev();
 };
 
-onMounted(() => {
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (props.slides.length > 1 && !reduceMotion) play();
-});
+onMounted(play);
 
-onUnmounted(pause);
+onUnmounted(() => clearInterval(autoPlayTimer));
 </script>

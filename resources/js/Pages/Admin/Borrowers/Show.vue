@@ -32,7 +32,7 @@
             </div>
             <div class="flex flex-col gap-0.5">
               <span class="text-[12px] uppercase tracking-wider text-secondary font-bold">WhatsApp</span>
-              <a :href="`https://wa.me/${cleanNumber(borrower.whatsapp_number)}`" target="_blank" class="font-semibold text-whatsapp-cta hover:underline">{{ borrower.whatsapp_number }}</a>
+              <a :href="`https://wa.me/${normalizeWhatsAppNumber(borrower.whatsapp_number)}`" target="_blank" class="font-semibold text-whatsapp-cta hover:underline">{{ borrower.whatsapp_number }}</a>
             </div>
             <div class="flex flex-col gap-0.5">
               <span class="text-[12px] uppercase tracking-wider text-secondary font-bold">Email</span>
@@ -213,9 +213,7 @@ defineProps({
   summary: Object,
 });
 
-const { formatCurrency } = useCart();
-
-const cleanNumber = (num) => (num || '').replace(/\D/g, '');
+const { formatCurrency, normalizeWhatsAppNumber } = useCart();
 
 const statusClass = (status) => ({
   pending: 'bg-primary-fixed text-on-primary-fixed',

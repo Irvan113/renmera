@@ -19,6 +19,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -38,13 +39,17 @@ class DatabaseSeeder extends Seeder
         // pada tabel yang direferensikan (mis. borrowers <- rentals/invoices).
         Schema::disableForeignKeyConstraints();
 
-        // 1. Akun Super Admin & Admin
+        // 1. Akun Super Admin & Admin. Password acak, karena kode ini bisa dibaca umum.
+        $password = Str::password(14, symbols: false).'a1#';
+        $this->command?->warn("Password awal akun superadmin dan adminops: {$password}");
+        $this->command?->warn('Catat sekarang, lalu ganti lewat menu Kelola Admin.');
+
         User::updateOrCreate(
             ['username' => 'superadmin'],
             [
                 'name' => 'Superadmin CinemaGear',
                 'email' => 'superadmin@cinemagear.id',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make($password),
                 'role' => 'superadmin',
             ]
         );
@@ -54,7 +59,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Arga Wicaksono',
                 'email' => 'arga.ops@cinemagear.id',
-                'password' => Hash::make('password123'),
+                'password' => Hash::make($password),
                 'role' => 'admin',
             ]
         );
@@ -63,7 +68,7 @@ class DatabaseSeeder extends Seeder
         $settings = [
             'shop_name' => 'CinemaGear Hub',
             'shop_tagline' => 'Studio Rental • Jakarta Selatan',
-            'logo_url' => '/storage/brand/logo.svg',
+            'logo_url' => $this->sampleImage('/storage/brand/logo.svg', ''),
             'whatsapp_number' => '6281234567890',
             'phone_number' => '+62 812-3456-7890',
             'instagram_account' => '@cinemagear.rental',
@@ -118,14 +123,14 @@ class DatabaseSeeder extends Seeder
         ProductImage::where('product_id', $p1->id)->delete();
         ProductImage::create([
             'product_id' => $p1->id,
-            'image_path' => '/storage/products/sony-alpha-a7-iv-1.jpg',
+            'image_path' => $this->sampleImage('/storage/products/sony-alpha-a7-iv-1.jpg'),
             'caption' => 'Foto Depan Unit',
             'is_primary' => true,
             'sort_order' => 1,
         ]);
         ProductImage::create([
             'product_id' => $p1->id,
-            'image_path' => '/storage/products/sony-alpha-a7-iv-2.jpg',
+            'image_path' => $this->sampleImage('/storage/products/sony-alpha-a7-iv-2.jpg'),
             'caption' => 'Sensor Exposure Bersih',
             'is_primary' => false,
             'sort_order' => 2,
@@ -150,7 +155,7 @@ class DatabaseSeeder extends Seeder
         ProductImage::where('product_id', $p2->id)->delete();
         ProductImage::create([
             'product_id' => $p2->id,
-            'image_path' => '/storage/products/sony-fx3-cinema-line-3.jpg',
+            'image_path' => $this->sampleImage('/storage/products/sony-fx3-cinema-line-3.jpg'),
             'caption' => 'Cinema Rig FX3',
             'is_primary' => true,
             'sort_order' => 1,
@@ -175,7 +180,7 @@ class DatabaseSeeder extends Seeder
         ProductImage::where('product_id', $p3->id)->delete();
         ProductImage::create([
             'product_id' => $p3->id,
-            'image_path' => '/storage/products/sony-fe-24-70mm-f2-8-gm-ii-4.jpg',
+            'image_path' => $this->sampleImage('/storage/products/sony-fe-24-70mm-f2-8-gm-ii-4.jpg'),
             'caption' => 'Sony 24-70 GM II Studio Shot',
             'is_primary' => true,
             'sort_order' => 1,
@@ -200,7 +205,7 @@ class DatabaseSeeder extends Seeder
         ProductImage::where('product_id', $p4->id)->delete();
         ProductImage::create([
             'product_id' => $p4->id,
-            'image_path' => '/storage/products/aputure-light-storm-300d-ii-5.jpg',
+            'image_path' => $this->sampleImage('/storage/products/aputure-light-storm-300d-ii-5.jpg'),
             'caption' => 'Aputure Rig Lighting',
             'is_primary' => true,
             'sort_order' => 1,
@@ -225,7 +230,7 @@ class DatabaseSeeder extends Seeder
         ProductImage::where('product_id', $p5->id)->delete();
         ProductImage::create([
             'product_id' => $p5->id,
-            'image_path' => '/storage/products/dji-rs3-pro-combo-6.jpg',
+            'image_path' => $this->sampleImage('/storage/products/dji-rs3-pro-combo-6.jpg'),
             'caption' => 'DJI RS3 Pro Rig',
             'is_primary' => true,
             'sort_order' => 1,
@@ -237,9 +242,9 @@ class DatabaseSeeder extends Seeder
             'title' => 'Paket Hemat Indie Film: Sony FX3 Cinema Line + G-Master Lens Kit',
             'subtitle' => 'Diskon Sewa 25% Akhir Pekan. Termasuk top handle audio XLR, cage Tilta, baterai cadangan 3x, dan memori CFexpress Tough 160GB.',
             'badge_text' => 'Promo Spesial Weekend',
-            'image_path' => '/storage/carousels/slide-1.jpg',
+            'image_path' => $this->sampleImage('/storage/carousels/slide-1.jpg'),
             'button_text' => 'Klaim Promo Sekarang',
-            'target_url' => '/katalog?filter=kamera',
+            'target_url' => '/katalog?kategori=kamera',
             'is_active' => true,
             'sort_order' => 1,
         ]);
@@ -248,35 +253,37 @@ class DatabaseSeeder extends Seeder
             'title' => 'Lighting Commercial Bundle: Aputure 300d II + Light Dome 150cm',
             'subtitle' => 'Pilihan tepat untuk iklan TVC dan video klip dengan output 55000 Lux Daylight seimbang. Termasuk C-stand heavy duty.',
             'badge_text' => 'Lighting Commercial Bundle',
-            'image_path' => '/storage/carousels/slide-2.jpg',
+            'image_path' => $this->sampleImage('/storage/carousels/slide-2.jpg'),
             'button_text' => 'Cek Jadwal Unit',
-            'target_url' => '/katalog?filter=lighting',
+            'target_url' => '/katalog?kategori=lighting',
             'is_active' => true,
             'sort_order' => 2,
         ]);
 
         // 6. Banner Horizontal (Slot Tunggal 1 Foto)
         Banner::truncate();
-        Banner::create([
-            'title' => 'Syarat & Ketentuan Sewa Cepat: Cukup KTP/KTM Asli & Verifikasi WA 5 Menit',
-            'subtitle' => 'Diskon Mahasiswa & Komunitas Film 10% Setiap Hari • Tanpa deposit rumit untuk akun terverifikasi',
-            'image_path' => '/storage/banners/banner-main.jpg',
-            'button_text' => 'Verifikasi Instan via WA',
-            'button_url' => 'https://wa.me/6281234567890',
-            'is_active' => true,
-        ]);
+        if ($bannerImage = $this->sampleImage('/storage/banners/banner-main.jpg', '')) {
+            Banner::create([
+                'title' => 'Syarat & Ketentuan Sewa Cepat: Cukup KTP/KTM Asli & Verifikasi WA 5 Menit',
+                'subtitle' => 'Diskon Mahasiswa & Komunitas Film 10% Setiap Hari • Tanpa deposit rumit untuk akun terverifikasi',
+                'image_path' => $bannerImage,
+                'button_text' => 'Verifikasi Instan via WA',
+                'button_url' => 'https://wa.me/6281234567890',
+                'is_active' => true,
+            ]);
+        }
 
         // 7. Partnerships (Maks 20 - Local SVG Logos)
         Partnership::truncate();
         $partners = [
-            ['name' => 'Sony Cinema Line', 'logo_path' => '/storage/partnerships/sony-cinema-line.svg', 'target_url' => 'https://sony.com'],
-            ['name' => 'Canon Cinema EOS', 'logo_path' => '/storage/partnerships/canon-cinema-eos.svg', 'target_url' => 'https://canon.com'],
-            ['name' => 'RED Digital Cinema', 'logo_path' => '/storage/partnerships/red-digital-cinema.svg', 'target_url' => 'https://red.com'],
-            ['name' => 'Aputure Lighting', 'logo_path' => '/storage/partnerships/aputure-lighting.svg', 'target_url' => 'https://aputure.com'],
-            ['name' => 'DJI Enterprise', 'logo_path' => '/storage/partnerships/dji-enterprise.svg', 'target_url' => 'https://dji.com'],
-            ['name' => 'Tilta Armament', 'logo_path' => '/storage/partnerships/tilta-armament.svg', 'target_url' => 'https://tilta.com'],
-            ['name' => 'Rode Microphones', 'logo_path' => '/storage/partnerships/rode-microphones.svg', 'target_url' => 'https://rode.com'],
-            ['name' => 'Nanlite Studio', 'logo_path' => '/storage/partnerships/nanlite-studio.svg', 'target_url' => 'https://nanlite.com'],
+            ['name' => 'Sony Cinema Line', 'logo_path' => $this->sampleImage('/storage/partnerships/sony-cinema-line.svg'), 'target_url' => 'https://sony.com'],
+            ['name' => 'Canon Cinema EOS', 'logo_path' => $this->sampleImage('/storage/partnerships/canon-cinema-eos.svg'), 'target_url' => 'https://canon.com'],
+            ['name' => 'RED Digital Cinema', 'logo_path' => $this->sampleImage('/storage/partnerships/red-digital-cinema.svg'), 'target_url' => 'https://red.com'],
+            ['name' => 'Aputure Lighting', 'logo_path' => $this->sampleImage('/storage/partnerships/aputure-lighting.svg'), 'target_url' => 'https://aputure.com'],
+            ['name' => 'DJI Enterprise', 'logo_path' => $this->sampleImage('/storage/partnerships/dji-enterprise.svg'), 'target_url' => 'https://dji.com'],
+            ['name' => 'Tilta Armament', 'logo_path' => $this->sampleImage('/storage/partnerships/tilta-armament.svg'), 'target_url' => 'https://tilta.com'],
+            ['name' => 'Rode Microphones', 'logo_path' => $this->sampleImage('/storage/partnerships/rode-microphones.svg'), 'target_url' => 'https://rode.com'],
+            ['name' => 'Nanlite Studio', 'logo_path' => $this->sampleImage('/storage/partnerships/nanlite-studio.svg'), 'target_url' => 'https://nanlite.com'],
         ];
         foreach ($partners as $idx => $p) {
             $p['sort_order'] = $idx + 1;
@@ -301,7 +308,7 @@ class DatabaseSeeder extends Seeder
             'description' => 'Paket sinema lengkap siap pakai untuk produksi film pendek, video klip, dan iklan. Termasuk cage Tilta, wireless follow focus, dan 4x baterai cadangan.',
             'price' => 900000,
             'product_ids' => [$p2->id, $p3->id, $p5->id],
-            'image_path' => '/storage/combos/combo-1.jpg',
+            'image_path' => $this->sampleImage('/storage/combos/combo-1.jpg'),
             'is_active' => true,
         ]);
 
@@ -316,8 +323,8 @@ class DatabaseSeeder extends Seeder
                 'whatsapp_number' => '081299887711',
                 'email' => 'aditya.pratama@filmcrew.id',
                 'address' => 'Kemang Timur No. 12, RT 04/RW 03, Mampang Prapatan, Jakarta Selatan 12730',
-                'selfie_path' => '/storage/borrowers/selfie-aditya-pratama.jpg',
-                'ktp_path' => '/storage/borrowers/ktp-aditya-pratama.jpg',
+                'selfie_path' => $this->sampleImage('/storage/borrowers/selfie-aditya-pratama.jpg', '/images/placeholder-avatar.svg'),
+                'ktp_path' => $this->sampleImage('/storage/borrowers/ktp-aditya-pratama.jpg', '/images/placeholder-avatar.svg'),
                 'completed_rentals_count' => 4,
             ],
             [
@@ -325,8 +332,8 @@ class DatabaseSeeder extends Seeder
                 'whatsapp_number' => '081311223344',
                 'email' => 'budi.santoso.dp@gmail.com',
                 'address' => 'Jl. Tebet Barat Dalam Raya No. 45, Tebet, Jakarta Selatan 12810',
-                'selfie_path' => '/storage/borrowers/selfie-budi-santoso.jpg',
-                'ktp_path' => '/storage/borrowers/ktp-budi-santoso.jpg',
+                'selfie_path' => $this->sampleImage('/storage/borrowers/selfie-budi-santoso.jpg', '/images/placeholder-avatar.svg'),
+                'ktp_path' => $this->sampleImage('/storage/borrowers/ktp-budi-santoso.jpg', '/images/placeholder-avatar.svg'),
                 'completed_rentals_count' => 9,
             ],
             [
@@ -334,8 +341,8 @@ class DatabaseSeeder extends Seeder
                 'whatsapp_number' => '081744556677',
                 'email' => 'citra.kirana@framehouse.co',
                 'address' => 'Bintaro Sektor 7, Discovery Cielo No. B-18, Tangerang Selatan 15224',
-                'selfie_path' => '/storage/borrowers/selfie-citra-kirana.jpg',
-                'ktp_path' => '/storage/borrowers/ktp-citra-kirana.jpg',
+                'selfie_path' => $this->sampleImage('/storage/borrowers/selfie-citra-kirana.jpg', '/images/placeholder-avatar.svg'),
+                'ktp_path' => $this->sampleImage('/storage/borrowers/ktp-citra-kirana.jpg', '/images/placeholder-avatar.svg'),
                 'completed_rentals_count' => 2,
             ],
             [
@@ -343,8 +350,8 @@ class DatabaseSeeder extends Seeder
                 'whatsapp_number' => '081890901234',
                 'email' => 'dian.sastrowardoyo@lumina.id',
                 'address' => 'Apartemen Senopati Suites Tower 2 Lt. 14, Senayan, Kebayoran Baru, Jakarta Selatan',
-                'selfie_path' => '/storage/borrowers/selfie-dian-sastro.jpg',
-                'ktp_path' => '/storage/borrowers/ktp-dian-sastro.jpg',
+                'selfie_path' => $this->sampleImage('/storage/borrowers/selfie-dian-sastro.jpg', '/images/placeholder-avatar.svg'),
+                'ktp_path' => $this->sampleImage('/storage/borrowers/ktp-dian-sastro.jpg', '/images/placeholder-avatar.svg'),
                 'completed_rentals_count' => 7,
             ],
             [
@@ -352,8 +359,8 @@ class DatabaseSeeder extends Seeder
                 'whatsapp_number' => '085298765432',
                 'email' => 'eko.prasetyo.audio@gmail.com',
                 'address' => 'Jl. Margonda Raya No. 102, RT 02/RW 08, Beji, Kota Depok, Jawa Barat 16424',
-                'selfie_path' => '/storage/borrowers/selfie-eko-prasetyo.jpg',
-                'ktp_path' => '/storage/borrowers/ktp-eko-prasetyo.jpg',
+                'selfie_path' => $this->sampleImage('/storage/borrowers/selfie-eko-prasetyo.jpg', '/images/placeholder-avatar.svg'),
+                'ktp_path' => $this->sampleImage('/storage/borrowers/ktp-eko-prasetyo.jpg', '/images/placeholder-avatar.svg'),
                 'completed_rentals_count' => 3,
             ]
         ];
@@ -420,5 +427,14 @@ class DatabaseSeeder extends Seeder
 
         // Aktifkan kembali pengecekan foreign key setelah seeding selesai.
         Schema::enableForeignKeyConstraints();
+    }
+
+    /**
+     * Foto contoh tidak ikut di repo. Bila berkasnya tidak ada di komputer ini,
+     * dipakai gambar pengganti dari public/images.
+     */
+    private function sampleImage(string $url, string $fallback = '/images/placeholder-camera.svg'): string
+    {
+        return Storage::disk('public')->exists(Str::after($url, '/storage/')) ? $url : $fallback;
     }
 }

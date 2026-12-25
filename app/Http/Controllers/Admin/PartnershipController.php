@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Partnership;
+use App\Support\ImageOptimizer;
 use App\Support\MediaFile;
 use App\Support\ValidationRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,8 +34,7 @@ class PartnershipController extends Controller
 
         $logoPath = $validated['logo_url'] ?? '';
         if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('partnerships', 'public');
-            $logoPath = Storage::url($path);
+            $logoPath = ImageOptimizer::store($request->file('logo'), 'partnerships');
         }
 
         if (empty($logoPath)) {
@@ -63,8 +62,7 @@ class PartnershipController extends Controller
         $oldLogoPath = $partnership->logo_path;
         $logoPath = $validated['logo_url'] ?? $oldLogoPath;
         if ($request->hasFile('logo')) {
-            $path = $request->file('logo')->store('partnerships', 'public');
-            $logoPath = Storage::url($path);
+            $logoPath = ImageOptimizer::store($request->file('logo'), 'partnerships');
         }
 
         $partnership->update([

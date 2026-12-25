@@ -27,6 +27,7 @@
           <div class="relative w-full aspect-[4/3] rounded-2xl bg-surface-clean border border-border-subtle/60 flex items-center justify-center p-6 overflow-hidden shadow-xs">
             <img 
               :src="activeImage" 
+              fetchpriority="high"
               :alt="product.name" 
               class="w-full h-full object-contain transition-all duration-300"
             />
@@ -52,7 +53,7 @@
               class="relative w-20 h-20 rounded-xl bg-surface-clean border-2 overflow-hidden shrink-0 transition-all p-1"
               :class="activeImage === img.image_path ? 'border-primary-container shadow-sm scale-105' : 'border-border-subtle/60 opacity-70 hover:opacity-100'"
             >
-              <img :src="img.image_path" :alt="img.caption || `Thumbnail ${idx+1}`" class="w-full h-full object-contain" />
+              <img loading="lazy" decoding="async" :src="img.thumb_path" :alt="img.caption || `Thumbnail ${idx+1}`" class="w-full h-full object-contain" />
             </button>
           </div>
 
@@ -166,10 +167,11 @@
               <button 
                 type="button"
                 @click="handleAddToCart"
-                class="w-full h-12 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+                :disabled="isOutOfStock"
+                class="disabled:opacity-50 disabled:pointer-events-none w-full h-12 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
               >
                 <span class="material-symbols-outlined text-[20px]">add_shopping_cart</span>
-                <span>Tambah ke Keranjang</span>
+                <span>{{ isOutOfStock ? 'Stok Habis' : 'Tambah ke Keranjang' }}</span>
               </button>
 
               <Link prefetch
@@ -267,6 +269,8 @@ const activeImage = ref(
   props.product.images?.[0]?.image_path || 
   '/images/placeholder-camera.svg'
 );
+
+const isOutOfStock = computed(() => Number(props.product.total_stock) < 1);
 
 const handleAddToCart = () => {
   // Saat memencet tambahkan ke keranjang, yang bertambah di keranjang hanyalah alat tersebut

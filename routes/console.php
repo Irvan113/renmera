@@ -4,6 +4,7 @@ use App\Models\Borrower;
 use App\Support\MediaFile;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function () {
@@ -54,3 +55,7 @@ Artisan::command('borrowers:private-photos', function () {
 
     $this->info("Selesai. Dipindah: {$moved}, berkas tidak ditemukan: {$missing}, dilewati: {$skipped}");
 })->purpose('Pindahkan foto selfie & KTP peminjam dari folder publik ke folder privat');
+
+// Di hosting, dijalankan oleh cron `php artisan schedule:run` tiap menit.
+// Di PC, run-server.bat membuat cadangan saat server dinyalakan.
+Schedule::command('cadangan:buat')->dailyAt('02:00')->withoutOverlapping();

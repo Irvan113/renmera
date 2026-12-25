@@ -12,11 +12,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
         
         $middleware->alias([
+            'private-page' => \App\Http\Middleware\PrivatePageMiddleware::class,
             'superadmin' => \App\Http\Middleware\SuperAdminMiddleware::class,
         ]);
 
@@ -26,4 +28,10 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
+    })
+    ->booted(function (): void {
+        // Dibaca dari config, karena .env tidak dimuat lagi setelah `php artisan optimize`.
+        if ($proxies = config('app.trusted_proxies')) {
+            \Illuminate\Http\Middleware\TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+        }
     })->create();

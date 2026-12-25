@@ -123,14 +123,14 @@
                     @change="changeQty(item, $event.target)"
                     type="number"
                     min="1"
-                    max="99"
+                    :max="maxQty(item)"
                     :aria-label="`Jumlah ${item.name}`"
                     class="w-12 h-11 text-center bg-transparent text-xs font-bold text-on-surface tabular-nums focus:outline-none"
                   />
                   <button
                     type="button"
                     @click="setQty(item.id, (item.qty || 1) + 1)"
-                    :disabled="(item.qty || 1) >= MAX_QTY"
+                    :disabled="(item.qty || 1) >= maxQty(item)"
                     :aria-label="`Tambah jumlah ${item.name}`"
                     class="w-11 h-11 rounded-lg bg-surface-clean text-on-surface text-xs font-bold flex items-center justify-center disabled:opacity-40 hover:bg-surface-container transition-colors"
                   >
@@ -138,6 +138,11 @@
                   </button>
                 </div>
               </div>
+
+              <p v-if="stockMessage(item)" role="status" class="text-[12px] font-semibold flex items-center gap-1" :class="isOverStock(item) ? 'text-error' : 'text-secondary'">
+                <span class="material-symbols-outlined text-[14px]">{{ isOverStock(item) ? 'error' : 'info' }}</span>
+                <span>{{ stockMessage(item) }}</span>
+              </p>
 
               <!-- Subtotal Item -->
               <div class="flex items-center justify-between pt-1 border-t border-border-subtle/40 text-xs">
@@ -265,6 +270,15 @@
               <pre class="bg-surface-muted p-3.5 rounded-xl font-mono text-[12px] leading-relaxed text-on-surface whitespace-pre-wrap select-all max-h-44 overflow-y-auto border border-border-subtle/40">{{ formattedWaMessage }}</pre>
             </div>
 
+            <!-- Stok kurang: salin, kirim, dan cetak ditahan -->
+            <p v-if="stockError" ref="stockBox" role="alert" class="text-[12px] text-error font-semibold flex items-start gap-1 scroll-mt-36">
+              <span class="material-symbols-outlined text-[14px] mt-0.5">error</span>
+              <span>
+                {{ stockError }}
+                <button v-if="stockStatus === 'error'" type="button" @click="loadStock" class="underline">Coba lagi</button>
+              </span>
+            </p>
+
             <!-- Tombol Aksi: SALIN DAFTAR KERANJANG (Sesuai Alur Khusus User) -->
             <div class="flex flex-col gap-2.5 pt-1">
               <button 
@@ -321,7 +335,7 @@
 </template>
 
 <script setup>
-import { nextTick, ref, computed } from 'vue';
+import { nextTick, ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import CatalogLayout from '@/Layouts/CatalogLayout.vue';
 import WhatsAppModal from '@/Components/WhatsAppModal.vue';
@@ -342,7 +356,7 @@ const props = defineProps({
 const page = usePage();
 const shop = computed(() => page.props.shop || {});
 
-const { items, cartCount, totalQty, activeDays, rentalPeriod, subtotal, removeItem, setDuration, setQty, setRentalPeriod, validateRentalPeriod, clearCart, formatCurrency, generateWhatsAppText, unitPrice, itemSubtotal, promoDiscount, MIN_QTY, MAX_QTY, buildWhatsAppUrl, normalizeWhatsAppNumber } = useCart();
+const { items, cartCount, totalQty, activeDays, rentalPeriod, subtotal, removeItem, setDuration, setQty, stockStatus, refreshStock, stockLimit, isOverStock, hasOverStock, stockMessage, setRentalPeriod, validateRentalPeriod, clearCart, formatCurrency, generateWhatsAppText, unitPrice, itemSubtotal, promoDiscount, MIN_QTY, MAX_QTY, buildWhatsAppUrl, normalizeWhatsAppNumber } = useCart();
 
 const { confirmAction } = useConfirm();
 
@@ -351,6 +365,46 @@ const changeQty = (item, input) => {
   setQty(item.id, input.value);
   input.value = item.qty;
 };
+
+/** Batas tombol tambah; stok nol tetap menyisakan 1 agar baris bisa dihapus sendiri. */
+const maxQty = (item) => Math.max(MIN_QTY, Math.min(MAX_QTY, stockLimit(item)?.max ?? MAX_QTY));
+
+/** Stok mengikuti tanggal sewa hanya bila tanggalnya sah. */
+const loadStock = () => {
+  const { start_date: start, end_date: end } = rentalPeriod.value;
+  return validateRentalPeriod(start, end) ? refreshStock() : refreshStock(start, end);
+};
+
+const refreshWhenVisible = () => {
+  if (document.visibilityState === 'visible') loadStock();
+};
+
+const stockBox = ref(null);
+const triedWhileLoading = ref(false);
+
+const stockError = computed(() => {
+  if (stockStatus.value === 'error') return 'Stok belum bisa diperiksa.';
+  if (hasOverStock.value) return 'Ada barang yang melebihi stok. Kurangi jumlahnya atau hapus dari keranjang.';
+  return stockStatus.value === 'loading' && triedWhileLoading.value ? 'Stok sedang diperiksa. Coba lagi sebentar.' : '';
+});
+
+/** Pesan dan catatan sewa hanya dibuat bila jumlahnya sudah dipastikan cukup. */
+const ensureStock = () => {
+  triedWhileLoading.value = stockStatus.value === 'loading';
+  if (stockStatus.value === 'ready' && !hasOverStock.value) return true;
+
+  nextTick(() => stockBox.value?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  return false;
+};
+
+watch(() => [items.value.length, rentalPeriod.value.start_date, rentalPeriod.value.end_date], loadStock);
+
+onMounted(() => {
+  loadStock();
+  document.addEventListener('visibilitychange', refreshWhenVisible);
+});
+
+onUnmounted(() => document.removeEventListener('visibilitychange', refreshWhenVisible));
 
 const discount = computed(() => promoDiscount(props.promotions));
 
@@ -423,7 +477,7 @@ const ensurePeriod = () => {
  */
 const downloadRentalNote = () => {
   if (cartCount.value === 0) return;
-  if (!ensurePeriod()) return;
+  if (!ensurePeriod() || !ensureStock()) return;
 
   const form = document.createElement('form');
   form.method = 'POST';
@@ -442,13 +496,12 @@ const downloadRentalNote = () => {
   addField('customer_name', customerName.value.trim());
   addField('start_date', rentalPeriod.value.start_date);
   addField('end_date', rentalPeriod.value.end_date);
-  addField('discount', discount.value);
 
   items.value.forEach((item, index) => {
     const isHalf = item.duration === '12_jam';
+    addField(`items[${index}][id]`, item.id);
     addField(`items[${index}][name]`, item.name);
     addField(`items[${index}][duration]`, isHalf ? '12 Jam' : '24 Jam');
-    addField(`items[${index}][price]`, isHalf ? (item.price_half_day || item.price_full_day) : item.price_full_day);
     addField(`items[${index}][qty]`, item.qty || 1);
   });
 
@@ -473,7 +526,7 @@ const whatsappUrl = computed(() => buildWhatsAppUrl(adminWhatsAppNumber.value, f
  * Kirim daftar sewa langsung ke WhatsApp admin (tanpa perlu salin-tempel).
  */
 const sendToWhatsApp = () => {
-  if (!ensurePeriod()) return;
+  if (!ensurePeriod() || !ensureStock()) return;
 
   if (!hasWhatsAppNumber.value) {
     showPeriodError('Nomor WhatsApp toko belum diatur. Hubungi admin untuk melengkapinya di menu Info Toko.', false);
@@ -491,7 +544,7 @@ const sendToWhatsApp = () => {
  * 4. Di bawah ada tombol batal dan hubungi (ke WA admin)
  */
 const handleCopyCartList = async () => {
-  if (!ensurePeriod()) return;
+  if (!ensurePeriod() || !ensureStock()) return;
 
   try {
     await navigator.clipboard.writeText(formattedWaMessage.value);

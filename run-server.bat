@@ -6,7 +6,9 @@ echo    CINEMAGEAR STUDIO RENTAL - LARAVEL + INERTIA VUE
 echo =======================================================
 echo    Katalog Publik : http://127.0.0.1:8000
 echo    Superadmin     : http://127.0.0.1:8000/admin/login
-echo    Akun Admin     : superadmin / password123
 echo =======================================================
+rem Cadangan harian dan pengecilan foto lama. Bila gagal, server tetap menyala.
+php artisan cadangan:buat --harian
+php -d extension=gd -d display_startup_errors=0 artisan foto:kecilkan
 php artisan serve --host=127.0.0.1 --port=8000
 pause

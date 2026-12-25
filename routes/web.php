@@ -18,6 +18,7 @@ use App\Http\Controllers\Admin\RentalStatusController;
 use App\Http\Controllers\Admin\ShopInfoController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\SeoController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -29,7 +30,10 @@ Route::get('/', [CatalogController::class, 'index'])->name('catalog.home');
 Route::get('/katalog', [CatalogController::class, 'index'])->name('catalog.index');
 Route::get('/katalog/{slug}', [CatalogController::class, 'show'])->name('catalog.show');
 Route::get('/keranjang', [CatalogController::class, 'cart'])->name('catalog.cart');
+Route::get('/keranjang/stok', [CartController::class, 'stock'])->name('catalog.cart.stock');
 Route::post('/keranjang/cetak', [CartController::class, 'print'])->name('catalog.cart.pdf');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 
 /*
 |--------------------------------------------------------------------------
@@ -48,7 +52,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     | SRS 4.1.2: katalog, peminjam, booking, invoice, riwayat.
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth'])->group(function () {
+    Route::middleware(['auth', 'private-page'])->group(function () {
         // 1. Dashboard Utama
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
@@ -113,7 +117,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     | SRS 4.1.3 & 6.1-f-6: konten toko dan kelola akun admin hanya Superadmin.
     |----------------------------------------------------------------------
     */
-    Route::middleware(['auth', 'superadmin'])->group(function () {
+    Route::middleware(['auth', 'superadmin', 'private-page'])->group(function () {
         // 4. Kelola Carousel, Banner dan Logo Toko
         Route::get('/media', [MediaCmsController::class, 'index'])->name('media.index');
         Route::post('/media/carousel', [MediaCmsController::class, 'storeCarousel'])->name('media.carousel.store');

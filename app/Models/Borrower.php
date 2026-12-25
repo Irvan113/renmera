@@ -32,6 +32,17 @@ class Borrower extends Model
      */
     protected $appends = ['selfie_preview_url', 'ktp_preview_url'];
 
+    /**
+     * Peminjam dengan nomor WhatsApp yang sama. Awalan 08 dan 628 adalah nomor
+     * yang sama, jadi keduanya dicari.
+     */
+    public function scopeSameWhatsapp($query, string $number)
+    {
+        $local = preg_replace('/^(62|0)/', '', $number);
+
+        return $query->whereIn('whatsapp_number', ['0'.$local, '62'.$local]);
+    }
+
     public function rentals(): HasMany
     {
         return $this->hasMany(Rental::class);
@@ -71,7 +82,7 @@ class Borrower extends Model
         $value = trim($value);
 
         // Data lama yang masih berupa URL publik dibiarkan agar tetap tampil.
-        if (preg_match('#^https?://#i', $value) || str_starts_with($value, '/storage/')) {
+        if (preg_match('#^https?://#i', $value) || str_starts_with($value, '/storage/') || str_starts_with($value, '/images/')) {
             return $value;
         }
 

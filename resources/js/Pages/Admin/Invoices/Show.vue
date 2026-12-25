@@ -249,7 +249,7 @@ const props = defineProps({
 
 const page = usePage();
 const shop = computed(() => page.props.shop || {});
-const { formatCurrency } = useCart();
+const { formatCurrency, normalizeWhatsAppNumber } = useCart();
 
 /** Invoice lama bisa belum punya nama penerima. */
 const recipientName = computed(() => props.invoice.recipient_name || props.invoice.borrower?.name || '-');
@@ -316,7 +316,7 @@ const formatDate = (d) => {
 };
 
 const waUrl = computed(() => {
-  const cleanNumber = (props.invoice.borrower?.whatsapp_number || '').replace(/\D/g, '');
+  const cleanNumber = normalizeWhatsAppNumber(props.invoice.borrower?.whatsapp_number);
   let text = `*Invoice ${shop.value.name || 'CinemaGear'}*\n`;
   text += `No: ${props.invoice.invoice_number}\n`;
   text += `Kepada: ${recipientName.value}\n`;

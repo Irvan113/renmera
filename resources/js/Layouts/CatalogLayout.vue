@@ -134,6 +134,8 @@
                   <img 
                     :src="partner.logo_path" 
                     :alt="partner.name" 
+                    loading="lazy"
+                    decoding="async"
                     class="object-contain filter grayscale hover:grayscale-0 opacity-80 hover:opacity-100 transition-all"
                     :class="partnerImgClass"
                   />
