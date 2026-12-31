@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\BookingConflict;
 use App\Models\ShopSetting;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -64,11 +63,6 @@ class HandleInertiaRequests extends Middleware
                 'description' => $shop('shop_description', 'Pusat penyewaan kamera sinema & studio gear terkalibrasi di Jakarta.'),
                 'invoice_terms' => $shop('invoice_terms', ''),
             ],
-            // Jumlah laporan bentrok yang belum ditangani, untuk penanda di menu
-            // Superadmin. Penanda ini tidak boleh membuat halaman lain gagal dibuka.
-            'open_conflicts' => fn () => $request->user()?->isSuperAdmin()
-                ? rescue(fn () => BookingConflict::open()->count(), 0)
-                : 0,
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

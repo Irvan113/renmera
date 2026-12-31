@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exceptions\BookingConflictException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\BatchBookingRequest;
 use App\Http\Requests\Admin\RentalRequest;
@@ -11,7 +10,6 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Rental;
 use App\Models\RentalStatusLog;
-use App\Services\BookingConflictService;
 use App\Services\InvoiceService;
 use App\Support\ValidationRules;
 use Illuminate\Http\JsonResponse;
@@ -34,7 +32,6 @@ class BookingController extends Controller
 
     public function __construct(
         private readonly InvoiceService $invoiceService,
-        private readonly BookingConflictService $conflictService,
     ) {
     }
 
@@ -298,18 +295,6 @@ class BookingController extends Controller
         });
 
         if ($stockErrors !== []) {
-            $borrower = $validated['borrower_mode'] === 'existing' ? Borrower::find($validated['borrower_id']) : null;
-
-            $reported = $this->conflictService->report('booking', [
-                'borrower_id' => $borrower?->id,
-                'borrower_name' => $borrower->name ?? $validated['name'],
-                'borrower_whatsapp' => $borrower->whatsapp_number ?? $validated['whatsapp_number'],
-            ], $items->pluck('qty', 'product_id')->map(fn ($qty) => (int) $qty)->all(), $start, $end);
-
-            if ($reported !== '') {
-                $stockErrors['items'] = trim($reported);
-            }
-
             throw ValidationException::withMessages($stockErrors);
         }
 
@@ -566,13 +551,7 @@ class BookingController extends Controller
         });
 
         if (! $saved) {
-            $reported = $this->conflictService->report('booking', [
-                'borrower_id' => $borrower->id,
-                'borrower_name' => $borrower->name,
-                'borrower_whatsapp' => $borrower->whatsapp_number,
-            ], [$product->id => 1], $validated['start_date'], $validated['end_date']);
-
-            return back()->with('error', "Stok {$product->name} tidak mencukupi untuk rentang tanggal tersebut (tersedia {$product->total_stock} unit).{$reported}");
+            return back()->with('error', "Stok {$product->name} tidak mencukupi untuk rentang tanggal tersebut (tersedia {$product->total_stock} unit).");
         }
 
         return back()->with('success', "Peminjam '{$borrower->name}' berhasil ditambahkan ke unit {$product->name} dan menunggu ACC.");
@@ -616,7 +595,7 @@ class BookingController extends Controller
             ]);
         }
 
-        $this->conflictService->transaction(function () use ($rental, $validated, $approved) {
+        DB::transaction(function () use ($rental, $validated, $approved) {
             $this->ensureScheduleAvailable($rental, $validated);
 
             $oldDays = Rental::rentalDays($rental->start_date, $rental->end_date);
@@ -667,7 +646,7 @@ class BookingController extends Controller
             'product_id.exists' => 'Alat pengganti tidak ditemukan atau sedang nonaktif.',
         ]);
 
-        $message = $this->conflictService->transaction(function () use ($rental, $validated) {
+        $message = DB::transaction(function () use ($rental, $validated) {
             $rental = Rental::whereKey($rental->id)->lockForUpdate()->firstOrFail();
             $newProduct = Product::whereKey($validated['product_id'])->lockForUpdate()->firstOrFail();
 
@@ -724,10 +703,9 @@ class BookingController extends Controller
         $candidate = $rental->replicate()->forceFill(['id' => $rental->id, 'product_id' => $newProduct->id]);
 
         if (! $candidate->hasStockFor($start, $end)) {
-            throw new BookingConflictException(
-                "Stok {$newProduct->name} tidak mencukupi pada jadwal booking ini.",
-                'ganti_alat', 'product_id', $candidate, $start, $end,
-            );
+            throw ValidationException::withMessages([
+                'product_id' => "Stok {$newProduct->name} tidak mencukupi pada jadwal booking ini.",
+            ]);
         }
     }
 
@@ -792,10 +770,9 @@ class BookingController extends Controller
             && $end->lessThanOrEqualTo($rental->end_date);
 
         if (! $withinOldSchedule && ! $rental->hasStockFor($start, $end)) {
-            throw new BookingConflictException(
-                "Jadwal bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tersebut.",
-                'jadwal', 'end_date', $rental, $start, $end,
-            );
+            throw ValidationException::withMessages([
+                'end_date' => "Jadwal bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tersebut.",
+            ]);
         }
     }
 

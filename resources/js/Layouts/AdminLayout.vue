@@ -136,20 +136,6 @@
               <span>Status Penyewaan Alat</span>
             </Link>
 
-            <!-- 8c. Laporan Booking Bentrok (khusus Superadmin) -->
-            <Link prefetch
-              v-if="isSuperadmin"
-              href="/admin/laporan-bentrok" 
-              class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
-              :class="isActive('/admin/laporan-bentrok') ? 'bg-primary-container text-on-primary font-semibold shadow-sm' : 'text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface'"
-            >
-              <span class="material-symbols-outlined text-[20px]">warning</span>
-              <span>Laporan Bentrok</span>
-              <span v-if="page.props.open_conflicts > 0" class="ml-auto px-2 py-0.5 rounded-full bg-error text-on-error text-[12px] font-bold">
-                {{ page.props.open_conflicts }}
-              </span>
-            </Link>
-
             <!-- 9. Invoice -->
             <Link prefetch
               href="/admin/invoice" 

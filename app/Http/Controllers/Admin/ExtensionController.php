@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Extension;
 use App\Models\Rental;
-use App\Services\BookingConflictService;
 use App\Services\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +17,6 @@ class ExtensionController extends Controller
 
     public function __construct(
         private readonly InvoiceService $invoiceService,
-        private readonly BookingConflictService $conflictService,
     ) {
     }
 
@@ -64,7 +62,7 @@ class ExtensionController extends Controller
         }
 
         if (! DB::transaction(fn () => $rental->hasStockFor($oldEnd, $newEnd))) {
-            return back()->with('error', $this->reportConflict($rental, $oldEnd, $newEnd));
+            return back()->with('error', $this->conflictMessage($rental));
         }
 
         // Biaya tambahan dihitung otomatis dari jumlah hari tambahan.
@@ -117,7 +115,7 @@ class ExtensionController extends Controller
             }
 
             if (! $rental->hasStockFor($extension->old_end_date, $extension->new_end_date)) {
-                return [$this->reportConflict($rental, $extension->old_end_date, $extension->new_end_date), null];
+                return [$this->conflictMessage($rental), null];
             }
 
             $extension->update([
@@ -184,12 +182,11 @@ class ExtensionController extends Controller
     }
 
     /**
-     * Laporkan bentrok ke Superadmin, lalu kembalikan pesannya untuk admin.
+     * Pesan untuk admin saat tanggal tambahan bentrok dengan booking lain.
      */
-    private function reportConflict(Rental $rental, $oldEnd, $newEnd): string
+    private function conflictMessage(Rental $rental): string
     {
-        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan."
-            .$this->conflictService->reportRental('perpanjangan', $rental, $oldEnd, $newEnd);
+        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan.";
     }
 
     /**
