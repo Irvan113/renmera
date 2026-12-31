@@ -32,7 +32,7 @@ class BatchBookingRequest extends FormRequest
             'selfie' => [$isNew ? 'required' : 'nullable', ...ValidationRules::IMAGE],
             'ktp' => [$isNew ? 'required' : 'nullable', ...ValidationRules::IMAGE],
 
-            'start_date' => ['required', 'date'],
+            'start_date' => ['required', 'date', 'after_or_equal:today'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'duration_type' => ['required', Rule::in(['24_jam', '12_jam'])],
 
@@ -65,6 +65,7 @@ class BatchBookingRequest extends FormRequest
             'ktp.mimes' => 'Foto KTP harus berformat .jpg, .jpeg, atau .png.',
             'ktp.max' => 'Ukuran foto KTP maksimal 5 MB.',
             'start_date.required' => 'Tanggal mulai wajib diisi.',
+            'start_date.after_or_equal' => 'Tanggal mulai tidak boleh lebih awal dari hari ini.',
             'end_date.required' => 'Tanggal selesai wajib diisi.',
             'end_date.after_or_equal' => 'Tanggal selesai tidak boleh lebih awal dari tanggal mulai.',
             'items.required' => 'Tambahkan minimal satu alat untuk booking ini.',

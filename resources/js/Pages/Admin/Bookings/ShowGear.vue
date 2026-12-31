@@ -248,6 +248,7 @@
               <label for="bookings-showgear-2" class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam *</label>
               <input id="bookings-showgear-2" 
                 v-model="addForm.start_date" 
+                :min="minStart"
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
@@ -260,6 +261,7 @@
               <label for="bookings-showgear-3" class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam *</label>
               <input id="bookings-showgear-3" 
                 v-model="addForm.end_date" 
+                :min="addForm.start_date || minStart"
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
@@ -360,6 +362,7 @@
               <label for="bookings-showgear-6" class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam</label>
               <input id="bookings-showgear-6" 
                 v-model="editForm.start_date" 
+                :min="editMinStart"
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
@@ -372,6 +375,7 @@
               <label for="bookings-showgear-7" class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam (Perpanjangan Sewa)</label>
               <input id="bookings-showgear-7" 
                 v-model="editForm.end_date" 
+                :min="editForm.start_date"
                 type="datetime-local" 
                 required 
                 class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none font-bold"
@@ -546,6 +550,9 @@ useEscape(() => {
   showEditModal.value = false;
 });
 
+/** Booking baru paling awal mulai hari ini (WIB). */
+const minStart = `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })}T00:00`;
+
 const addForm = useForm({
   borrower_id: '',
   start_date: '',
@@ -644,6 +651,12 @@ const toInputDateTime = (value) => {
   if (!value) return '';
   return new Date(value).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').substring(0, 16);
 };
+
+/** Booking yang sudah mulai tetap boleh memakai tanggal mulainya yang lama. */
+const editMinStart = computed(() => {
+  const oldStart = `${toInputDateTime(selectedRental.value?.start_date).substring(0, 10)}T00:00`;
+  return oldStart.length === minStart.length && oldStart < minStart ? oldStart : minStart;
+});
 
 /** Booking selesai atau batal hanya bisa dilihat di Riwayat Peminjaman. */
 const isHistory = (rental) => ['completed', 'cancelled'].includes(rental.status);

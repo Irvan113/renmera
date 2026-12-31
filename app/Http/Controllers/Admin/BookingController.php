@@ -73,6 +73,17 @@ class BookingController extends Controller
 
         $products = $query->paginate(12)->withQueryString();
 
+        // Unit yang sudah di-ACC mengurangi stok sampai ditandai Selesai atau Dibatalkan.
+        $activeRentals = Rental::where('status', 'active')
+            ->whereIn('product_id', $products->pluck('id'))
+            ->get()
+            ->groupBy('product_id');
+
+        $products->each(fn (Product $product) => $product->setAttribute(
+            'available_stock',
+            max(0, $product->total_stock - Rental::peakUnits($activeRentals->get($product->id, collect()), now())),
+        ));
+
         // Booking batch yang masih menunggu ACC, dikelompokkan per kode booking.
         $pendingGroups = Rental::with(['borrower', 'product'])
             ->where('status', 'pending')
@@ -595,6 +606,14 @@ class BookingController extends Controller
 
         if ($needsApproval) {
             $validated['status'] = 'pending';
+        }
+
+        // Mengundurkan tanggal selesai sama dengan perpanjangan.
+        if ($rental->isLate() && $validated['status'] === 'active'
+            && Carbon::parse($validated['end_date'])->greaterThan($rental->end_date)) {
+            throw ValidationException::withMessages([
+                'end_date' => 'Peminjam ini sudah terlambat mengembalikan alat, jadi tanggal selesainya tidak bisa diundur.',
+            ]);
         }
 
         $this->conflictService->transaction(function () use ($rental, $validated, $approved) {

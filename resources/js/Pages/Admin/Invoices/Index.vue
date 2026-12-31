@@ -405,7 +405,7 @@
             <div class="flex items-center gap-2 pt-1">
               <Link prefetch :href="`/admin/invoice/${inv.id}`" class="flex-1 py-2.5 rounded-xl bg-surface-muted text-on-surface font-bold text-center">Lihat</Link>
               <a :href="`/admin/invoice/${inv.id}/pdf`" class="flex-1 py-2.5 rounded-xl bg-surface-muted text-on-surface font-bold text-center">PDF</a>
-              <button type="button" @click="deleteInvoice(inv)" class="flex-1 py-2.5 rounded-xl bg-error-container text-error font-bold">Hapus</button>
+              <button v-if="inv.payment_status !== 'paid'" type="button" @click="deleteInvoice(inv)" class="flex-1 py-2.5 rounded-xl bg-error-container text-error font-bold">Hapus</button>
             </div>
           </div>
         </div>
@@ -458,6 +458,7 @@
                       <span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
                     </a>
                     <button 
+                      v-if="inv.payment_status !== 'paid'"
                       type="button" 
                       @click="deleteInvoice(inv)"
                       class="p-1.5 rounded-lg text-secondary hover:text-error transition-colors"
@@ -688,7 +689,8 @@ const paymentLabel = (status) => ({
 }[status] || status);
 
 const deleteInvoice = async (inv) => {
-  if (await confirmAction(`Hapus invoice ${inv.invoice_number}?`, { confirmLabel: 'Ya, Hapus' })) {
+  const message = 'Booking dari invoice ini ikut dibatalkan, stok alatnya kembali tersedia, dan tercatat di riwayat penyewa sebagai Dibatalkan.';
+  if (await confirmAction(`Hapus invoice ${inv.invoice_number}?`, { message, confirmLabel: 'Ya, Hapus' })) {
     router.delete(`/admin/invoice/${inv.id}`);
   }
 };

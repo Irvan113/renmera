@@ -156,12 +156,18 @@ class Rental extends Model
             ->max();
     }
 
+    /**
+     * Alat belum dikembalikan padahal tanggal selesainya sudah lewat.
+     */
+    public function isLate(): bool
+    {
+        return $this->status === 'active' && $this->end_date->isPast();
+    }
+
     private function usesStockAt(Carbon $time): bool
     {
-        $isLate = $this->status === 'active' && $this->end_date->isPast();
-
         return $this->start_date->lessThanOrEqualTo($time)
-            && ($isLate || $this->end_date->greaterThan($time) || $this->start_date->equalTo($time));
+            && ($this->isLate() || $this->end_date->greaterThan($time) || $this->start_date->equalTo($time));
     }
 
     /**

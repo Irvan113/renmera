@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\ShopSetting;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DomPdf;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Storage;
 
@@ -30,12 +31,27 @@ class PdfService
      */
     public function download(string $view, array $data, string $filename): Response
     {
-        $pdf = Pdf::loadView($view, $data)
+        return $this->make($view, $data)->download($filename);
+    }
+
+    /**
+     * Berkas yang sama dengan unduhan, dibuka di browser beserta dialog cetaknya.
+     */
+    public function print(string $view, array $data, string $filename): Response
+    {
+        $pdf = $this->make($view, $data);
+        $pdf->render();
+        $pdf->getDomPDF()->getCanvas()->javascript('this.print(true);');
+
+        return $pdf->stream($filename);
+    }
+
+    private function make(string $view, array $data): DomPdf
+    {
+        return Pdf::loadView($view, $data)
             ->setPaper('a4', 'portrait')
             ->setOption('defaultFont', 'DejaVu Sans')
             ->setOption('isRemoteEnabled', false);
-
-        return $pdf->download($filename);
     }
 
     /**

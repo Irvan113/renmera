@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 class ExtensionController extends Controller
 {
+    /** Aturan toko: berlaku untuk Admin maupun Superadmin. */
+    private const LATE_MESSAGE = 'Peminjam ini sudah terlambat mengembalikan alat, jadi peminjamannya tidak bisa diperpanjang.';
+
     public function __construct(
         private readonly InvoiceService $invoiceService,
         private readonly BookingConflictService $conflictService,
@@ -35,6 +38,10 @@ class ExtensionController extends Controller
 
         if ($rental->status !== 'active') {
             return back()->with('error', 'Perpanjangan hanya dapat diajukan pada peminjaman yang sedang berjalan.');
+        }
+
+        if ($rental->isLate()) {
+            return back()->with('error', self::LATE_MESSAGE);
         }
 
         $oldEnd = $rental->end_date;
@@ -98,6 +105,10 @@ class ExtensionController extends Controller
 
             if ($rental->status !== 'active') {
                 return ['Peminjaman ini sudah tidak berjalan, jadi perpanjangannya tidak bisa disetujui.', null];
+            }
+
+            if ($rental->isLate()) {
+                return [self::LATE_MESSAGE, null];
             }
 
             // Hari dan biaya pengajuan dihitung dari tanggal selesai lama.

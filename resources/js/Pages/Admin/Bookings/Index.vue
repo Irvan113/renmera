@@ -213,7 +213,7 @@
 
           <!-- Bottom Button -->
           <div class="pt-2 border-t border-border-subtle/50 flex items-center justify-between text-xs">
-            <span class="text-secondary">Stok: <strong>{{ item.total_stock }} Unit</strong></span>
+            <span class="text-secondary">Stok: <strong>{{ item.available_stock }} dari {{ item.total_stock }} Unit</strong></span>
             <Link prefetch :href="`/admin/booking/gear/${item.id}`" @click.stop class="text-primary font-bold flex items-center gap-0.5 hover:underline">
               <span>Kelola Peminjam</span>
               <span class="material-symbols-outlined text-[16px]">chevron_right</span>

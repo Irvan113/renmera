@@ -129,9 +129,10 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Unduh invoice sebagai berkas PDF (SRS 4.3.21).
+     * Unduh invoice sebagai berkas PDF (SRS 4.3.21). Tombol cetak memakai berkas
+     * yang sama (?cetak=1), hanya dibuka di browser dengan dialog cetaknya.
      */
-    public function download(Invoice $invoice): Response
+    public function download(Request $request, Invoice $invoice): Response
     {
         $invoice->load(['borrower', 'creator']);
 
@@ -139,7 +140,9 @@ class InvoiceController extends Controller
 
         $safeNumber = str_replace(['/', '\\'], '-', $invoice->invoice_number);
 
-        return $this->pdf->download('pdf.invoice', [
+        $output = $request->boolean('cetak') ? 'print' : 'download';
+
+        return $this->pdf->{$output}('pdf.invoice', [
             'shop' => $shop,
             'invoice' => $invoice,
             'recipientName' => $invoice->recipient_name ?: ($invoice->borrower->name ?? '-'),
@@ -174,6 +177,12 @@ class InvoiceController extends Controller
             // Biaya perpanjangan bisa masuk bersamaan, jadi baca subtotal terbaru.
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
 
+            if ($invoice->payment_status === 'paid' && $validated['payment_status'] !== 'paid') {
+                throw ValidationException::withMessages([
+                    'payment_status' => 'Invoice yang sudah Lunas tidak bisa dikembalikan menjadi belum lunas.',
+                ]);
+            }
+
             $subtotal = (float) $invoice->subtotal;
             $discount = isset($validated['discount_type'])
                 ? InvoiceService::discountAmount($validated['discount_type'], (float) ($validated['discount_value'] ?? 0), $subtotal)
@@ -198,12 +207,46 @@ class InvoiceController extends Controller
         return back()->with('success', "Invoice {$invoice->invoice_number} berhasil diperbarui.");
     }
 
+    /**
+     * Hapus invoice yang belum lunas. Booking-nya ikut dibatalkan dan masuk ke
+     * riwayat penyewa; alat yang sudah dikembalikan tetap tercatat Selesai.
+     */
     public function destroy(Invoice $invoice): RedirectResponse
     {
-        $invoiceNumber = $invoice->invoice_number;
-        $invoice->delete();
+        $cancelled = DB::transaction(function () use ($invoice) {
+            $bookingCode = $invoice->booking_code ?? $invoice->rental?->booking_code;
 
-        return back()->with('success', "Invoice {$invoiceNumber} berhasil dihapus.");
+            $rentals = Rental::when(
+                $bookingCode,
+                fn ($q) => $q->where('booking_code', $bookingCode),
+                fn ($q) => $q->whereKey($invoice->rental_id),
+            )->lockForUpdate()->get();
+
+            // Invoice bisa dilunasi bersamaan, jadi baca status terbarunya.
+            $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($invoice->payment_status === 'paid') {
+                return null;
+            }
+
+            $running = $rentals->whereIn('status', ['pending', 'active']);
+
+            foreach ($running as $rental) {
+                $rental->update(['status' => 'cancelled']);
+                $rental->logStatus('cancelled', "Invoice {$invoice->invoice_number} dihapus sebelum lunas");
+            }
+
+            $invoice->delete();
+
+            return $running->count();
+        });
+
+        if ($cancelled === null) {
+            return back()->with('error', "Invoice {$invoice->invoice_number} sudah Lunas, jadi tidak bisa dihapus.");
+        }
+
+        return back()->with('success', "Invoice {$invoice->invoice_number} berhasil dihapus."
+            .($cancelled > 0 ? ' Booking-nya dibatalkan dan tercatat di riwayat penyewa.' : ''));
     }
 
     /**

@@ -116,13 +116,13 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="flex flex-col gap-1.5">
               <label for="bookings-create-8" class="text-xs font-semibold text-on-surface">Tanggal Mulai Pinjam *</label>
-              <input id="bookings-create-8" v-model="form.start_date" type="datetime-local" class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none" />
+              <input id="bookings-create-8" v-model="form.start_date" :min="minStart" type="datetime-local" class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none" />
               <span v-if="form.errors.start_date" class="text-[12px] text-error">{{ form.errors.start_date }}</span>
             </div>
 
             <div class="flex flex-col gap-1.5">
               <label for="bookings-create-9" class="text-xs font-semibold text-on-surface">Tanggal Selesai Pinjam *</label>
-              <input id="bookings-create-9" v-model="form.end_date" type="datetime-local" class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none" />
+              <input id="bookings-create-9" v-model="form.end_date" :min="form.start_date || minStart" type="datetime-local" class="px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none" />
               <span v-if="form.errors.end_date" class="text-[12px] text-error">{{ form.errors.end_date }}</span>
             </div>
 
@@ -259,6 +259,9 @@ const props = defineProps({
   borrowers_list: Array,
   products_list: Array,
 });
+
+/** Booking baru paling awal mulai hari ini (WIB). */
+const minStart = `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Jakarta' })}T00:00`;
 
 const form = useForm({
   borrower_mode: 'existing',

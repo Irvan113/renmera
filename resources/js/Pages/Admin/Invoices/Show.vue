@@ -82,8 +82,8 @@
           <div class="flex flex-col gap-1">
             <label for="invoices-show-3" class="text-xs font-semibold text-secondary">Status Pembayaran</label>
             <select id="invoices-show-3" v-model="paymentForm.payment_status" @change="onStatusChange" class="w-full min-w-0 px-3 py-2 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:outline-none">
-              <option value="unpaid">Belum Lunas</option>
-              <option value="down_payment">Uang Muka (DP Terbayar)</option>
+              <option value="unpaid" :disabled="invoice.payment_status === 'paid'">Belum Lunas</option>
+              <option value="down_payment" :disabled="invoice.payment_status === 'paid'">Uang Muka (DP Terbayar)</option>
               <option value="paid">Lunas</option>
             </select>
             <span v-if="paymentForm.errors.payment_status" class="text-[12px] text-error">{{ paymentForm.errors.payment_status }}</span>
@@ -329,8 +329,9 @@ const waUrl = computed(() => {
   return `https://wa.me/${cleanNumber}?text=${encodeURIComponent(text)}`;
 });
 
+/** Berkasnya sama dengan "Unduh PDF", dibuka di tab baru untuk dicetak. */
 const printInvoice = () => {
-  window.print();
+  window.open(`/admin/invoice/${props.invoice.id}/pdf?cetak=1`, '_blank');
 };
 
 const downloadInvoice = () => {
