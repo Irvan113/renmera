@@ -3,15 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\BookingConflict;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Rental;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
         // 1. Barang yang sedang dipinjam (rentals active, termasuk yang terlambat dikembalikan)
         $activeRentalsCount = Rental::where('status', 'active')
@@ -49,6 +51,24 @@ class DashboardController extends Controller
             ],
             'category_breakdowns' => $categoriesWithRentals,
             'recent_bookings' => $recentBookings,
+            'conflicts' => $request->user()->isSuperAdmin() ? $this->openConflicts() : null,
+        ]);
+    }
+
+    /**
+     * Laporan bentrok yang belum ditangani (SRS 6.1-i-6). Laporan yang gagal
+     * dimuat tidak boleh membuat dashboard gagal dibuka.
+     */
+    private function openConflicts(): ?array
+    {
+        return rescue(fn () => [
+            'total' => BookingConflict::open()->count(),
+            'items' => BookingConflict::with(['rental:id,booking_code,product_id', 'reporter:id,name'])
+                ->open()
+                ->latest('updated_at')
+                ->latest('id')
+                ->limit(10)
+                ->get(),
         ]);
     }
 }

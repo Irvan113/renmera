@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Extension;
 use App\Models\Rental;
+use App\Services\BookingConflictService;
 use App\Services\InvoiceService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class ExtensionController extends Controller
 
     public function __construct(
         private readonly InvoiceService $invoiceService,
+        private readonly BookingConflictService $conflictService,
     ) {
     }
 
@@ -62,7 +64,7 @@ class ExtensionController extends Controller
         }
 
         if (! DB::transaction(fn () => $rental->hasStockFor($oldEnd, $newEnd))) {
-            return back()->with('error', $this->conflictMessage($rental));
+            return back()->with('error', $this->reportConflict($rental, $oldEnd, $newEnd));
         }
 
         // Biaya tambahan dihitung otomatis dari jumlah hari tambahan.
@@ -115,7 +117,7 @@ class ExtensionController extends Controller
             }
 
             if (! $rental->hasStockFor($extension->old_end_date, $extension->new_end_date)) {
-                return [$this->conflictMessage($rental), null];
+                return [$this->reportConflict($rental, $extension->old_end_date, $extension->new_end_date), null];
             }
 
             $extension->update([
@@ -182,11 +184,12 @@ class ExtensionController extends Controller
     }
 
     /**
-     * Pesan untuk admin saat tanggal tambahan bentrok dengan booking lain.
+     * Laporkan bentrok ke Superadmin, lalu kembalikan pesannya untuk admin.
      */
-    private function conflictMessage(Rental $rental): string
+    private function reportConflict(Rental $rental, $oldEnd, $newEnd): string
     {
-        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan.";
+        return "Perpanjangan bentrok dengan booking lain: stok {$rental->product->name} tidak mencukupi pada tanggal tambahan."
+            .$this->conflictService->reportRental('perpanjangan', $rental, $oldEnd, $newEnd);
     }
 
     /**

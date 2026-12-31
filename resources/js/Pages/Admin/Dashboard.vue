@@ -134,6 +134,92 @@
         </div>
       </div>
 
+      <!-- Laporan Booking Bentrok (khusus Superadmin) -->
+      <section v-if="conflicts" class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="font-headline-sm text-base font-bold text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px] text-error">warning</span>
+            <span>Laporan Booking Bentrok</span>
+          </h3>
+          <span v-if="conflicts.total > 0" class="px-2.5 py-1 rounded-full bg-error text-on-error text-[12px] font-bold whitespace-nowrap">
+            {{ conflicts.total }} perlu ditangani
+          </span>
+        </div>
+
+        <article
+          v-for="conflict in conflicts.items"
+          :key="conflict.id"
+          class="rounded-xl p-4 border border-border-subtle/60 flex flex-col gap-4"
+        >
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <Link prefetch v-if="conflict.borrower_id" :href="`/admin/peminjam/${conflict.borrower_id}`" class="font-bold text-sm text-on-surface hover:text-primary transition-colors">
+                  {{ conflict.borrower_name }}
+                </Link>
+                <span v-else class="font-bold text-sm text-on-surface">{{ conflict.borrower_name }}</span>
+                <span class="px-2 py-0.5 rounded-full bg-primary-fixed text-primary text-[12px] font-bold">{{ conflict.source_label }}</span>
+              </div>
+              <span class="text-xs text-secondary">{{ formatDateTime(conflict.start_date) }} s/d {{ formatDateTime(conflict.end_date) }}</span>
+              <span class="text-[12px] text-secondary">
+                Dilaporkan oleh {{ conflict.reporter?.name || '-' }}, {{ formatDateTime(conflict.updated_at) }}
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <a
+                v-if="conflict.borrower_whatsapp"
+                :href="`https://wa.me/${waNumber(conflict.borrower_whatsapp)}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3 py-2 rounded-xl bg-whatsapp-cta/15 text-whatsapp-cta text-xs font-bold"
+              >
+                WhatsApp
+              </a>
+              <Link prefetch
+                v-if="conflict.rental"
+                :href="conflict.rental.booking_code ? `/admin/booking/batch/${conflict.rental.booking_code}` : `/admin/booking/gear/${conflict.rental.product_id}`"
+                class="px-3 py-2 rounded-xl bg-surface-muted text-on-surface text-xs font-bold hover:bg-surface-container"
+              >
+                Buka Booking
+              </Link>
+            </div>
+          </div>
+
+          <div v-for="item in conflict.items" :key="item.product_id" class="p-3 bg-surface-muted rounded-xl flex flex-col gap-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <Link prefetch :href="`/admin/booking/gear/${item.product_id}`" class="font-bold text-on-surface hover:text-primary transition-colors">{{ item.product_name }}</Link>
+              <span class="text-error font-bold">Diminta {{ item.requested }} unit, tersisa {{ item.available }}</span>
+            </div>
+            <div v-for="clash in item.clashes" :key="clash.rental_id" class="text-secondary">
+              Bentrok dengan
+              <Link prefetch :href="clash.booking_code ? `/admin/booking/batch/${clash.booking_code}` : `/admin/booking/gear/${item.product_id}`" class="font-bold text-on-surface hover:text-primary transition-colors">{{ clash.borrower_name }}</Link>
+              ({{ clash.quantity }} unit), {{ formatDateTime(clash.start_date) }} s/d {{ formatDateTime(clash.end_date) }}
+            </div>
+          </div>
+
+          <form @submit.prevent="resolve(conflict)" class="flex flex-col sm:flex-row gap-2">
+            <input aria-label="Catatan penyelesaian (opsional)"
+              v-model="notes[conflict.id]"
+              type="text"
+              maxlength="500"
+              placeholder="Catatan penyelesaian (opsional)"
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface-muted text-xs text-on-surface border border-border-subtle focus:bg-surface-clean focus:outline-none"
+            />
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-primary-container hover:bg-on-primary-container text-on-primary text-xs font-bold shadow-sm transition-all active:scale-95">
+              Tandai Selesai
+            </button>
+          </form>
+        </article>
+
+        <p v-if="conflicts.total > conflicts.items.length" class="text-xs text-secondary">
+          Menampilkan {{ conflicts.items.length }} dari {{ conflicts.total }} laporan. Sisanya muncul setelah laporan di atas ditandai selesai.
+        </p>
+        <p v-if="conflicts.total === 0" class="text-sm text-secondary py-4 text-center">
+          Tidak ada bentrok yang perlu ditangani.
+        </p>
+      </section>
+
       <!-- Rincian Distribusi Kategori Gear -->
       <section class="bg-surface-clean rounded-2xl p-6 shadow-xs border border-border-subtle/50 flex flex-col gap-4">
         <h3 class="font-headline-sm text-base font-bold text-on-surface flex items-center gap-2">
@@ -203,8 +289,8 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, reactive } from 'vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 
 const page = usePage();
@@ -227,11 +313,37 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  conflicts: {
+    type: Object,
+    default: null,
+  },
 });
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '-';
   const d = new Date(dateStr);
   return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+
+const notes = reactive({});
+
+const resolve = (conflict) => {
+  router.post(`/admin/laporan-bentrok/${conflict.id}/selesai`, {
+    resolution_note: notes[conflict.id] || '',
+  }, { preserveScroll: true });
+};
+
+const waNumber = (number) => String(number).replace(/\D/g, '').replace(/^0/, '62');
+
+const formatDateTime = (value) => {
+  if (!value) return '-';
+  return new Date(value).toLocaleDateString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  }) + ' WIB';
 };
 </script>
